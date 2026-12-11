@@ -5,34 +5,68 @@
 #include <godot_cpp/core/defs.hpp>
 #include <godot_cpp/godot.hpp>
 
-#include "example_class.h"
+#include "gdstyle_format_loader.h"
+#include "gdstyle_format_saver.h"
+#include "godot_cpp/classes/resource_loader.hpp"
+#include "godot_cpp/classes/resource_saver.hpp"
+// #include "lsp/gdstyle_lsp.h"
+
+#if defined(TOOLS_ENABLED) || defined(DEBUG_ENABLED)
+#include "gdstyle_editor_plugin.h"
+#include "godot_cpp/classes/editor_plugin_registration.hpp"
+#endif
 
 using namespace godot;
-
-void initialize_gdextension_types(ModuleInitializationLevel p_level)
-{
-	if (p_level != MODULE_INITIALIZATION_LEVEL_SCENE) {
-		return;
+Ref<GDStyleFormatLoader> loader;
+Ref<GDStyleFormatSaver> saver;
+void initialize_gdextension_types(ModuleInitializationLevel p_level) {
+	switch (p_level) {
+#if defined(TOOLS_ENABLED) || defined(DEBUG_ENABLED)
+		case MODULE_INITIALIZATION_LEVEL_EDITOR:
+			GDREGISTER_INTERNAL_CLASS(GDStyleImportPlugin);
+			GDREGISTER_INTERNAL_CLASS(GDStyleEditorPlugin);
+			EditorPlugins::add_by_type<GDStyleEditorPlugin>();
+			break;
+#endif
+		case MODULE_INITIALIZATION_LEVEL_SCENE:
+			GDREGISTER_INTERNAL_CLASS(GDStyleFormatSaver);
+			GDREGISTER_INTERNAL_CLASS(GDStyleFormatLoader);
+			// GDREGISTER_INTERNAL_CLASS(GdstyleLSP);
+			loader.instantiate();
+			saver.instantiate();
+			ResourceLoader::get_singleton()
+					->add_resource_format_loader(loader);
+			ResourceSaver::get_singleton()
+					->add_resource_format_saver(saver);
+		default:
+			break;
 	}
-	GDREGISTER_CLASS(ExampleClass);
 }
 
 void uninitialize_gdextension_types(ModuleInitializationLevel p_level) {
-	if (p_level != MODULE_INITIALIZATION_LEVEL_SCENE) {
-		return;
+	switch (p_level) {
+#if defined(TOOLS_ENABLED) || defined(DEBUG_ENABLED)
+		case MODULE_INITIALIZATION_LEVEL_EDITOR:
+			EditorPlugins::remove_by_type<GDStyleEditorPlugin>();
+			break;
+#endif
+		case MODULE_INITIALIZATION_LEVEL_SCENE:
+			ResourceLoader::get_singleton()->remove_resource_format_loader(loader);
+			loader.unref();
+			saver.unref();
+		default:
+			break;
 	}
 }
 
-extern "C"
-{
-	// Initialization
-	GDExtensionBool GDE_EXPORT example_library_init(GDExtensionInterfaceGetProcAddress p_get_proc_address, GDExtensionClassLibraryPtr p_library, GDExtensionInitialization *r_initialization)
-	{
-		GDExtensionBinding::InitObject init_obj(p_get_proc_address, p_library, r_initialization);
-		init_obj.register_initializer(initialize_gdextension_types);
-		init_obj.register_terminator(uninitialize_gdextension_types);
-		init_obj.set_minimum_library_initialization_level(MODULE_INITIALIZATION_LEVEL_SCENE);
+extern "C" {
+// Initialization
+GDExtensionBool GDE_EXPORT gdstyle_library_init(GDExtensionInterfaceGetProcAddress p_get_proc_address, GDExtensionClassLibraryPtr p_library, GDExtensionInitialization *r_initialization) {
+	GDExtensionBinding::InitObject init_obj(p_get_proc_address, p_library, r_initialization);
+	init_obj.register_initializer(initialize_gdextension_types);
+	init_obj.register_terminator(uninitialize_gdextension_types);
+	init_obj.set_minimum_library_initialization_level(MODULE_INITIALIZATION_LEVEL_SCENE);
 
-		return init_obj.init();
-	}
+	return init_obj.init();
+}
 }
