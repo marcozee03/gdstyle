@@ -5,7 +5,7 @@ import sys
 from methods import print_error
 
 
-libname = "EXTENSION-NAME"
+libname = "GD-STYLE"
 projectdir = "project"
 
 localEnv = Environment(tools=["default"], PLATFORM="")
@@ -35,10 +35,16 @@ Run the following command to download godot-cpp:
     git submodule update --init --recursive""")
     sys.exit(1)
 
-env = SConscript("godot-cpp/SConstruct", {"api_version": 4.3, "env": env, "customs": customs})
+env = SConscript("godot-cpp/SConstruct", {"api_version": 4.8, "env": env, "customs": customs})
 
 env.Append(CPPPATH=["src/"])
-sources = Glob("src/*.cpp")
+sources = [
+    Glob("src/*.cpp"),
+    Glob("src/gdparser/*.cpp"),
+    Glob("src/lsp/*.cpp"),
+    Glob("src/*.c"),
+    ["thirdparty/tree-sitter/lib/src/lib.c"],
+]
 
 if env["target"] in ["editor", "template_debug"]:
     try:

@@ -1,0 +1,27 @@
+# [uid="uid://"]
+const value : Color = Color("#0066AA")
+const default_base_scale = 10
+con
+# this is a comment
+CoolLineEdit extends LineEdit,
+CoolButton,
+UncoolButton extends Button:
+    Colors:
+        bg = "#fffff",
+        fg = value.darkened(0.0).lightened(0.1)
+    Constants:
+        separation = value.b
+    Fonts:
+        font = "uid://c1hj6de5kwiwr",
+        other_font = "res://new_font_file.tres"
+    FontSizes:
+        size = 0b10
+    Sounds:
+        focus = "uid://bwuv85xcru58a",
+        unfocus = "res://new_audio_stream_generator.tres"
+    Icons:
+        image = "uid://dbx66sovxd1",
+        other_image = "res://icon.svg"
+    Styles:
+        panel = StyleBoxFlat{skew = Vector2(3,5), border_width_left = 8}
+

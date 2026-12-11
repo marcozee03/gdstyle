@@ -1,0 +1,26 @@
+const value : Color = "#ff66AA"
+const hey = hoe
+const default_base_scale = 10;
+# this is a comment
+CoolLineEdit extends LineEdit,
+CoolButton,
+UncoolButton extends Button:
+    Colors:
+        bg = "#fff",
+        fg = value
+    Constants:
+        separation = 2
+    Fonts:
+        font = "uid://c1hj6de5kwiwr",
+        other_font = "res://new_font_file.tres"
+    FontSizes:
+        size = 16
+    Sounds:
+        focus = "uid://bwuv85xcru58a",
+        unfocus = "res://new_audio_stream_generator.tres"
+    Icons:
+        image = "uid://dbx66sovxd1",
+        other_image = "res://icon.svg"
+    Styles:
+        panel = StyleBoxFlat(skew = Vector2(x=3,y=5), border_width_left = 8)
+
