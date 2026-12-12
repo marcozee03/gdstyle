@@ -54,6 +54,7 @@ godot::Variant ObjectInitializer::to_value() {
 	exp->parse(type + "()");
 	Variant var = exp->execute();
 	if (exp->has_execute_failed()) {
+		print_error("Failure trying to initialize " + type);
 		return Variant();
 	}
 	for (auto arg : arguments) {

@@ -19,6 +19,7 @@ godot::Variant VariantInitializer::to_value() {
 	Variant var = exp->execute();
 	if (exp->has_execute_failed()) {
 		UtilityFunctions::str_to_var(expression);
+		print_error("Failure from " + expression);
 	}
 	return var;
 }

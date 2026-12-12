@@ -32,6 +32,23 @@ struct MethodCall {
 		Variant ret;
 		GDExtensionCallError error;
 		object.callp(method, pargs.ptr(), args.size(), ret, error);
+		switch (error.error) {
+			case GDEXTENSION_CALL_OK:
+				return ret;
+			case GDEXTENSION_CALL_ERROR_INVALID_METHOD:
+				print_error("Invalid Method");
+			case GDEXTENSION_CALL_ERROR_INVALID_ARGUMENT:
+				print_error("Invalid Argument");
+			case GDEXTENSION_CALL_ERROR_TOO_MANY_ARGUMENTS:
+				print_error("Too many arguments");
+			case GDEXTENSION_CALL_ERROR_TOO_FEW_ARGUMENTS:
+				print_error("Too few arguments");
+			case GDEXTENSION_CALL_ERROR_INSTANCE_IS_NULL:
+				print_error("Null Instance");
+			case GDEXTENSION_CALL_ERROR_METHOD_NOT_CONST:
+				print_error("Method not const");
+				break;
+		}
 		return ret;
 	}
 };
