@@ -3,10 +3,7 @@ extends SceneTree
 
 
 func _init():
-	var frontier: PackedStringArray = ["Control"]
-	while !frontier.is_empty():
-		var control: String = frontier[frontier.size() - 1]
-		frontier.remove_at(frontier.size() - 1)
-		printraw("\"%s\" " % control)
-		frontier.append_array(ClassDB.get_inheriters_from_class(control))
+	printraw('"Control"')
+	for child in ClassDB.get_inheriters_from_class("Control"):
+		printraw('"%s" ' % child)
 	quit()
