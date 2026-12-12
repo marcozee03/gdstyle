@@ -8,6 +8,7 @@
 (theme_target base: (identifier) @type)
 (object_initializer type: (identifier) @type)
 (variant_initializer type: (identifier) @type.builtin)
+(section name: (identifier) @label)
 
 (method_call method: (identifier) @function.method)
 
@@ -26,8 +27,7 @@
  (#any-of? @constant.builtin "default_font" "default_base_scale" "default_font_size"))
 
 ; keywords
-["const" "extends"] @keyword
-["Colors" "Constants" "Fonts" "FontSizes" "Sounds" "Icons" "Styles"] @label
+["const" "extends" "pass"] @keyword
 
 ; literals
 (color) @string.special
@@ -36,6 +36,7 @@
 (integer) @number
 (boolean) @boolean
 (comment) @comment
+(null) @constant.builtin
 
 ; punctuation
 ["(" ")" "{" "}"] @punctuation.bracket

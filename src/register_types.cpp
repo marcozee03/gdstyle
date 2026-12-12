@@ -9,7 +9,9 @@
 #include "gdstyle_format_saver.h"
 #include "godot_cpp/classes/resource_loader.hpp"
 #include "godot_cpp/classes/resource_saver.hpp"
-// #include "lsp/gdstyle_lsp.h"
+#include "lsp/gdstyle_language_protocol.h"
+#include "lsp/gdstyle_language_server.h"
+#include "lsp/gdstyle_text_document.h"
 
 #if defined(TOOLS_ENABLED) || defined(DEBUG_ENABLED)
 #include "gdstyle_editor_plugin.h"
@@ -17,21 +19,28 @@
 #endif
 
 using namespace godot;
+using namespace GDStyle;
 Ref<GDStyleFormatLoader> loader;
 Ref<GDStyleFormatSaver> saver;
+GDStyleLanguageProtocol *protocol;
 void initialize_gdextension_types(ModuleInitializationLevel p_level) {
 	switch (p_level) {
 #if defined(TOOLS_ENABLED) || defined(DEBUG_ENABLED)
 		case MODULE_INITIALIZATION_LEVEL_EDITOR:
 			GDREGISTER_INTERNAL_CLASS(GDStyleImportPlugin);
 			GDREGISTER_INTERNAL_CLASS(GDStyleEditorPlugin);
+			GDREGISTER_INTERNAL_CLASS(GDStyleLanguageProtocol);
+			GDREGISTER_INTERNAL_CLASS(GDStyleLanguageServer);
+			GDREGISTER_INTERNAL_CLASS(GDStyleTextDocument);
+
+			protocol = memnew(GDStyleLanguageProtocol);
 			EditorPlugins::add_by_type<GDStyleEditorPlugin>();
+			EditorPlugins::add_by_type<GDStyleLanguageServer>();
 			break;
 #endif
 		case MODULE_INITIALIZATION_LEVEL_SCENE:
 			GDREGISTER_INTERNAL_CLASS(GDStyleFormatSaver);
 			GDREGISTER_INTERNAL_CLASS(GDStyleFormatLoader);
-			// GDREGISTER_INTERNAL_CLASS(GdstyleLSP);
 			loader.instantiate();
 			saver.instantiate();
 			ResourceLoader::get_singleton()
@@ -48,6 +57,7 @@ void uninitialize_gdextension_types(ModuleInitializationLevel p_level) {
 #if defined(TOOLS_ENABLED) || defined(DEBUG_ENABLED)
 		case MODULE_INITIALIZATION_LEVEL_EDITOR:
 			EditorPlugins::remove_by_type<GDStyleEditorPlugin>();
+			protocol = nullptr;
 			break;
 #endif
 		case MODULE_INITIALIZATION_LEVEL_SCENE:

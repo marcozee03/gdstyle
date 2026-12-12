@@ -1,26 +1,35 @@
 const value : Color = "#ff66AA"
-const hey = hoe
-const default_base_scale = 10;
+const stylebox : StyleBoxFlat = ":q"
 # this is a comment
 CoolLineEdit extends LineEdit,
 CoolButton,
 UncoolButton extends Button:
     Colors:
-        bg = "#fff",
-        fg = value
+        font_uneditable_color = "#3211ff"
+        icon_pressed_color = "#fff"
+        pass
     Constants:
         separation = 2
+        outline_size = 30
+        pass
     Fonts:
-        font = "uid://c1hj6de5kwiwr",
+        font = "uid://c1hj6de5kwiwr"
         other_font = "res://new_font_file.tres"
+        pass
     FontSizes:
         size = 16
+        font_size = 10
+        pass
     Sounds:
-        focus = "uid://bwuv85xcru58a",
-        unfocus = "res://new_audio_stream_generator.tres"
+        focus = "uid://dbx66sovxd1"
+        pass
     Icons:
-        image = "uid://dbx66sovxd1",
+        image = "uid://dbx66sovxd1"
         other_image = "res://icon.svg"
+        pass
     Styles:
-        panel = StyleBoxFlat(skew = Vector2(x=3,y=5), border_width_left = 8)
-
+        panel = StyleBoxFlat{
+            skew = Vector2(0.5,0.5)
+        }
+        pass
+    pass

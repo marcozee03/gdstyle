@@ -1,7 +1,9 @@
 #include "assignment.h"
-#include "gdstyle_parser.h"
+#include "../gdstyle_parser.h"
 #include <tree_sitter/api.h>
-Assignment Assignment::parse(TSNode n, const ParserState &p_state) {
+
+namespace GDStyle::Parser::Nodes {
+Assignment Assignment::parse(TSNode n, const State &p_state) {
 	ENSURE_NODE_IS_V(n, "assignment", Assignment());
 	Assignment d;
 	d.name = p_state.text(field(n, "name"));
@@ -11,7 +13,7 @@ Assignment Assignment::parse(TSNode n, const ParserState &p_state) {
 	d.value = p_state.parse_value(field(n, "value"));
 	return d;
 }
-Assignment Assignment::parse_const_declaration(TSNode n, const ParserState &p_state) {
+Assignment Assignment::parse_const_declaration(TSNode n, const State &p_state) {
 	ENSURE_NODE_IS_V(n, "const_declaration", Assignment());
 	uint32_t child_count = ts_node_named_child_count(n);
 	for (uint32_t i = 0; i < child_count; i++) {
@@ -20,5 +22,6 @@ Assignment Assignment::parse_const_declaration(TSNode n, const ParserState &p_st
 			return Assignment::parse(child, p_state);
 		};
 	}
-        return Assignment();
+	return Assignment();
 }
+} //namespace GDStyle::Parser::Nodes

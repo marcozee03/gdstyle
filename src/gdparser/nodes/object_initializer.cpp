@@ -1,13 +1,15 @@
 #include "object_initializer.h"
-#include "gdparser/named_argument.h"
-#include "gdstyle_parser.h"
+#include "../gdstyle_parser.h"
 #include "godot_cpp/classes/expression.hpp"
 #include "godot_cpp/classes/project_settings.hpp"
 #include "godot_cpp/classes/resource_loader.hpp"
 #include "godot_cpp/classes/script.hpp"
 #include "godot_cpp/core/class_db.hpp"
 #include "godot_cpp/variant/variant.hpp"
-ObjectInitializer ObjectInitializer::parse(TSNode node, const ParserState &p_state) {
+#include "named_argument.h"
+
+namespace GDStyle::Parser::Nodes {
+ObjectInitializer ObjectInitializer::parse(TSNode node, const State &p_state) {
 	ENSURE_NODE_IS_V(node, "object_initializer", ObjectInitializer());
 	ObjectInitializer call;
 	call.type = p_state.text(field(node, "type"));
@@ -26,6 +28,12 @@ godot::Variant ObjectInitializer::to_value() {
 		Variant obj = ClassDB::instantiate(type);
 		for (auto arg : arguments) {
 			obj.set(arg.name, arg.value);
+		}
+		Ref<Resource> res = obj;
+		if (res.is_valid()) {
+			if (res->get_scene_unique_id().is_empty()) {
+				res->set_scene_unique_id(res->generate_scene_unique_id());
+			}
 		}
 		return obj;
 	}
@@ -46,7 +54,7 @@ godot::Variant ObjectInitializer::to_value() {
 	exp.instantiate();
 	exp->parse(type + "()");
 	Variant var = exp->execute();
-	if(exp->has_execute_failed()){
+	if (exp->has_execute_failed()) {
 		return Variant();
 	}
 	for (auto arg : arguments) {
@@ -55,3 +63,4 @@ godot::Variant ObjectInitializer::to_value() {
 	}
 	return var;
 }
+} //namespace GDStyle::Parser::Nodes

@@ -2,7 +2,9 @@
 // @ts-check
 
 // Call arguments: comma is optional and only allowed *between* items
-const list = (rule) => optional(seq(rule, repeat(seq(optional(","), rule))));
+const arg_list = (rule) =>
+  optional(seq(rule, repeat(seq(optional(","), rule))));
+const list = (rule) => repeat(seq(rule, optional(",")));
 
 const gen_assignment = (value) =>
   seq(
@@ -10,8 +12,8 @@ const gen_assignment = (value) =>
     optional(seq(":", field("type", value.type))),
     "=",
     field("value", value.rule),
+    optional(";"),
   );
-const body = ($, value) => list(value);
 
 export default grammar({
   name: "gdstyle",
@@ -34,15 +36,17 @@ export default grammar({
         type: $.identifier,
         rule: $._value,
       }),
+    _pass: ($) => "pass",
 
     theme_declaration: ($) =>
       seq(
-        field("target", $.theme_target),
-        repeat(seq(",", field("target", $.theme_target))),
+        arg_list(field("target", $.theme_target)),
         ":",
-        $._indent,
-        repeat1($._section),
-        $._dedent,
+        seq(
+          $._indent,
+          choice(seq(repeat($.section), optional($._pass)), $._pass),
+          $._dedent,
+        ),
       ),
 
     theme_target: ($) =>
@@ -51,40 +55,20 @@ export default grammar({
         optional(seq("extends", field("base", $.identifier))),
       ),
 
-    _section: ($) =>
-      choice(
-        $.colors_section,
-        $.constants_section,
-        $.fonts_section,
-        $.font_sizes_section,
-        $.sounds_section,
-        $.icons_section,
-        $.styles_section,
+    section: ($) => seq(field("name", $.identifier), ":", $._body),
+
+    _body: ($) =>
+      seq(
+        $._indent,
+        choice(seq(repeat1($.assignment), optional($._pass)), $._pass),
+        $._dedent,
       ),
 
-    // An empty section has no body; otherwise entries are indented under the header
-    colors_section: ($) => seq("Colors", ":", optional($._body)),
-    constants_section: ($) => seq("Constants", ":", optional($._body)),
-    fonts_section: ($) => seq("Fonts", ":", optional($._body)),
-    font_sizes_section: ($) => seq("FontSizes", ":", optional($._body)),
-    sounds_section: ($) => seq("Sounds", ":", optional($._body)),
-    icons_section: ($) => seq("Icons", ":", optional($._body)),
-    styles_section: ($) => seq("Styles", ":", optional($._body)),
-
-    _body: ($) => seq($._indent, body($, $.assignment), $._dedent),
-    // _colors_body: ($) => seq($._indent, body($, $.assignment), $._dedent),
-    // _constants_body: ($) => seq($._indent, body($, $.assignment), $._dedent),
-    // _fonts_body: ($) => seq($._indent, body($, $.assignment), $._dedent),
-    // _font_sizes_body: ($) => seq($._indent, body($, $.assignment), $._dedent),
-    // _sounds_body: ($) => seq($._indent, body($, $.assignment), $._dedent),
-    // _icons_body: ($) => seq($._indent, body($, $.assignment), $._dedent),
-    // _styles_body: ($) => seq($._indent, body($, $.assignment), $._dedent),
-
     object_initializer: ($) =>
-      seq(field("type", $.identifier), "{", list($.named_argument), "}"),
+      seq(field("type", $.identifier), "{", arg_list($.named_argument), "}"),
 
     variant_initializer: ($) =>
-      seq(field("type", $.identifier), "(", list($._value), ")"),
+      seq(field("type", $.identifier), "(", arg_list($._value), ")"),
 
     named_argument: ($) =>
       seq(field("name", $.identifier), "=", field("value", $._value)),
@@ -98,6 +82,7 @@ export default grammar({
         $.integer,
         $.string,
         $.boolean,
+        $.null,
         $.object_initializer,
         $._chainable,
       ),
@@ -117,7 +102,7 @@ export default grammar({
           ".",
           field("method", $.identifier),
           "(",
-          list($._value),
+          arg_list($._value),
           ")",
         ),
       ),
@@ -150,6 +135,7 @@ export default grammar({
       ),
     string: ($) => token(prec(1, /"([^"\\\n]|\\.)*"/)),
     boolean: ($) => choice("true", "false"),
+    null: ($) => "null",
     comment: ($) => token(seq("#", /.*/)),
   },
 });

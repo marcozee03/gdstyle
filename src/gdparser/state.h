@@ -3,14 +3,12 @@
 #include "godot_cpp/variant/string.hpp"
 #include <tree_sitter/api.h>
 using namespace godot;
-struct ParserState {
-private:
-	String _src;
-
+namespace GDStyle::Parser {
+struct State {
 public:
-	ParserState(String p_src);
-	ParserState(TSNode p_root, String p_src);
-	~ParserState();
+	State(String p_src);
+	State(TSNode p_root, String p_src);
+	~State();
 	CharString src;
 	Ref<Theme> theme;
 	HashMap<String, Variant> constants;
@@ -18,3 +16,4 @@ public:
 	Variant parse_value(TSNode n) const;
 	void get_constants(TSNode p_root);
 };
+} //namespace GDStyle::Parser

@@ -1,14 +1,17 @@
 #pragma once
-#include "gdstyle_parser.h"
+#include "../gdstyle_parser.h"
+#include "../state.h"
 #include "godot_cpp/variant/string.hpp"
 #include <tree_sitter/api.h>
 using namespace godot;
+
+namespace GDStyle::Parser::Nodes {
 struct ThemeTarget;
 typedef Vector<ThemeTarget> Targets;
 struct ThemeTarget {
 	String name = "";
 	String base = "";
-	static ThemeTarget parse(TSNode n, const ParserState &p_state) {
+	static ThemeTarget parse(TSNode n, const State &p_state) {
 		ENSURE_NODE_IS_V(n, "theme_target", ThemeTarget());
 		ThemeTarget t;
 		t.name = p_state.text(field(n, "name"));
@@ -18,7 +21,7 @@ struct ThemeTarget {
 		}
 		return t;
 	}
-	static Targets parse_targets(TSNode node, const ParserState &p_state) {
+	static Targets parse_targets(TSNode node, const State &p_state) {
 		ENSURE_NODE_IS_V(node, "theme_declaration", Targets());
 
 		uint32_t count = ts_node_named_child_count(node);
@@ -35,3 +38,4 @@ struct ThemeTarget {
 		return targets;
 	}
 };
+} //namespace GDStyle::Parser::Nodes

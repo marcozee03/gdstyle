@@ -1,12 +1,14 @@
-#include "parser_state.h"
-#include "assignment.h"
+#include "state.h"
 #include "gdstyle_parser.h"
 #include "godot_cpp/classes/resource_loader.hpp"
-#include "member_access.h"
-#include "method_call.h"
-#include "object_initializer.h"
-#include "variant_initializer.h"
-void ParserState::get_constants(TSNode p_root) {
+#include "nodes/assignment.h"
+#include "nodes/member_access.h"
+#include "nodes/method_call.h"
+#include "nodes/object_initializer.h"
+#include "nodes/variant_initializer.h"
+namespace GDStyle::Parser {
+using namespace Nodes;
+void State::get_constants(TSNode p_root) {
 	uint32_t count = ts_node_named_child_count(p_root);
 	for (uint32_t i = 0; i < count; i++) {
 		TSNode node = ts_node_named_child(p_root, i);
@@ -20,22 +22,25 @@ void ParserState::get_constants(TSNode p_root) {
 		}
 	}
 }
-ParserState::ParserState(String p_src) : _src(p_src) {
+State::State(String p_src) {
 	theme.instantiate();
-	src = _src.utf8();
+	src = p_src.utf8();
 }
-ParserState::ParserState(TSNode p_root, String p_src) : ParserState(p_src) {
+State::State(TSNode p_root, String p_src) : State(p_src) {
 	get_constants(p_root);
 }
-ParserState::~ParserState() {}
-godot::String ParserState::text(TSNode n) const {
+State::~State() {}
+godot::String State::text(TSNode n) const {
 	ERR_FAIL_COND_V(ts_node_is_null(n), String());
 	uint32_t s = ts_node_start_byte(n);
 	uint32_t e = ts_node_end_byte(n);
 	return String::utf8(src.get_data() + s, e - s);
 }
-godot::Variant ParserState::parse_value(TSNode n) const {
+godot::Variant State::parse_value(TSNode n) const {
 	ERR_FAIL_COND_V(ts_node_is_null(n), Variant());
+	if (node_is(n, "null")) {
+		return Ref<Resource>();
+	}
 	if (node_is(n, "string")) {
 		auto str = text(n);
 		// Remove quotes
@@ -95,3 +100,4 @@ godot::Variant ParserState::parse_value(TSNode n) const {
 	}
 	return Variant();
 }
+} //namespace GDStyle::Parser

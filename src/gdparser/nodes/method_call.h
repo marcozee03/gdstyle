@@ -1,12 +1,15 @@
+#include "../state.h"
 #include "gdparser/gdstyle_parser.h"
 #include "godot_cpp/variant/variant.hpp"
 #include <tree_sitter/api.h>
 using namespace godot;
+
+namespace GDStyle::Parser::Nodes {
 struct MethodCall {
 	Variant object;
 	String method;
 	Vector<Variant> args;
-	static MethodCall parse(TSNode n, const ParserState &p_state) {
+	static MethodCall parse(TSNode n, const State &p_state) {
 		ENSURE_NODE_IS_V(n, "method_call", MethodCall());
 		MethodCall m;
 		m.object = p_state.parse_value(field(n, "object"));
@@ -32,3 +35,4 @@ struct MethodCall {
 		return ret;
 	}
 };
+} //namespace GDStyle::Parser::Nodes

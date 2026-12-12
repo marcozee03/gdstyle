@@ -1,27 +1,37 @@
-# [uid="uid://"]
-const value : Color = Color("#0066AA")
-const default_base_scale = 10
-con
-# this is a comment
-CoolLineEdit extends LineEdit,
-CoolButton,
 UncoolButton extends Button:
     Colors:
-        bg = "#fffff",
-        fg = value.darkened(0.0).lightened(0.1)
+        font_uneditable_color = "#3211ffff"
+        icon_pressed_color = "#ffffffff"
+        pass
     Constants:
-        separation = value.b
+        outline_size = 27
+        separation = 2
+        pass
     Fonts:
-        font = "uid://c1hj6de5kwiwr",
-        other_font = "res://new_font_file.tres"
+        font = "uid://c1hj6de5kwiwr"
+        pass
     FontSizes:
-        size = 0b10
-    Sounds:
-        focus = "uid://bwuv85xcru58a",
-        unfocus = "res://new_audio_stream_generator.tres"
+        font_size = 9
+        size = 16
+        pass
     Icons:
-        image = "uid://dbx66sovxd1",
-        other_image = "res://icon.svg"
+        image = "uid://dbx66sovxd1"
+        other_image = "uid://dbx66sovxd1"
+        pass
     Styles:
-        panel = StyleBoxFlat{skew = Vector2(3,5), border_width_left = 8}
-
+        focus = hover
+        hover = hover
+        normal = normal
+        pressed = normal
+        disabled = "res://new folder/new_style_box_flat.tres"
+        pass
+    Sounds:
+        focus = null
+        pass
+    pass
+const hover : StyleBoxFlat = StyleBoxFlat{
+    skew = Vector2(0.5, 0.5)
+}
+const normal : StyleBoxFlat = StyleBoxFlat{
+    skew = Vector2(0.5, 0.5)
+}
