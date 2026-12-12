@@ -1810,7 +1810,7 @@ struct ServerCapabilities {
 		// dict["renameProvider"] = renameProvider.to_json();
 		// dict["documentLinkProvider"] = documentLinkProvider.to_json();
 		// dict["executeCommandProvider"] = executeCommandProvider.to_json();
-		// dict["hoverProvider"] = hoverProvider;
+		dict["hoverProvider"] = hoverProvider;
 		// dict["definitionProvider"] = definitionProvider;
 		// dict["typeDefinitionProvider"] = typeDefinitionProvider;
 		// dict["implementationProvider"] = implementationProvider;

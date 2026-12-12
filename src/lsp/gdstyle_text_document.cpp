@@ -54,10 +54,6 @@ Array GDStyleTextDocument::documentHighlight(const Dictionary &p_params) {
 	return arr;
 }
 
-Array GDStyleTextDocument::completion(const Dictionary &p_params) {
-	return GDStyleLanguageProtocol::get_singleton()->lsp_completion(p_params);
-}
-
 Dictionary GDStyleTextDocument::rename(const Dictionary &p_params) {
 	LSP::TextDocumentPositionParams params;
 	params.load(p_params);

@@ -15,7 +15,7 @@ TreeParser::TreeParser() {
 TreeParser::~TreeParser() {
 	ts_parser_delete(parser);
 }
-TreeParser::Tree TreeParser::parse(const String &p_string) {
+Tree TreeParser::parse(const String &p_string) {
 	return Tree(parser, p_string);
 }
 
@@ -64,37 +64,158 @@ Ref<Theme> TreeParser::parse_gdstyle(const String &p_path, int p_flags) {
 
 	return state.theme;
 }
-TreeParser::Tree::Tree(TSTree *p_tree, const String &p_string) : src(p_string), tree(p_tree) {
-	char_src = src.utf8();
+Tree::Tree(TSTree *p_tree, const String &p_string) : src(p_string), char_src(p_string.utf8()), tree(p_tree) {
+	walk(ts_tree_root_node(tree));
 }
-TreeParser::Tree::Tree(TSParser *parser, const String &p_string) : src(p_string) {
-	char_src = src.utf8();
+Tree::Tree(TSParser *parser, const String &p_string) : src(p_string), char_src(src.utf8()) {
 	tree = ts_parser_parse_string(parser, nullptr, char_src.ptr(), char_src.length());
+	walk(ts_tree_root_node(tree));
 }
-TreeParser::Tree::Tree() : src(""), tree(nullptr) {
-	char_src = src.utf8();
+bool Tree::is_continuation_byte(char p_byte) {
+	return (static_cast<unsigned char>(p_byte) & 0xC0) == 0x80;
 }
-TreeParser::Tree &TreeParser::Tree::operator=(const Tree &p_other) {
+uint32_t Tree::utf8_sequence_length(char p_lead) {
+	unsigned char c = static_cast<unsigned char>(p_lead);
+	if (c < 0x80)
+		return 1;
+	if (c < 0xE0)
+		return 2;
+	if (c < 0xF0)
+		return 3;
+	return 4;
+}
+void Tree::widen_if_empty(TSNode p_node, TSPoint &r_start, TSPoint &r_end) {
+	uint32_t start_byte = ts_node_start_byte(p_node);
+	if (start_byte != ts_node_end_byte(p_node)) {
+		return;
+	}
+
+	bool at_line_end = start_byte >= char_src.length() || char_src[start_byte] == '\n' || char_src[start_byte] == '\r';
+	if (at_line_end && r_start.column > 0) {
+		uint32_t b = start_byte;
+		do {
+			b--;
+			r_start.column--;
+		} while (b > 0 && r_start.column > 0 && is_continuation_byte(char_src[b]));
+	} else {
+		r_end.column += (start_byte < char_src.length()) ? utf8_sequence_length(char_src[start_byte]) : 1;
+	}
+}
+godot::String Tree::snippet(TSNode p_node) {
+	uint32_t start = ts_node_start_byte(p_node);
+	uint32_t end = ts_node_end_byte(p_node);
+	if (start >= char_src.length()) {
+		return String();
+	}
+	if (end > char_src.length()) {
+		end = char_src.length();
+	}
+
+	uint32_t n = 0;
+	while (start + n < end && char_src[start + n] != '\n' && char_src[start + n] != '\r' && n < MAX_SNIPPET_BYTES) {
+		n++;
+	}
+	// Don't cut a multi-byte character in half.
+	while (n > 0 && start + n < end && is_continuation_byte(char_src[start + n])) {
+		n--;
+	}
+	return String::utf8(char_src.ptr() + start, n);
+}
+LSP::Diagnostic Tree::report_missing(TSNode p_node) {
+	TSPoint start = ts_node_start_point(p_node);
+	TSPoint end = ts_node_end_point(p_node);
+	widen_if_empty(p_node, start, end);
+
+	String type = ts_node_type(p_node);
+	// Anonymous tokens are their own text ("=", ":"); named nodes get a plain label.
+	String what = ts_node_is_named(p_node) ? type : vformat("\"%s\"", type);
+
+	LSP::Diagnostic diag;
+	diag.message = vformat("Missing %s", what);
+	diag.range.start = LSP::Position(start.row, start.column);
+	diag.range.end = LSP::Position(end.row, end.column);
+	diag.source = "gdstyle";
+	diag.severity = LSP::DiagnosticSeverity::Error;
+	return diag;
+}
+LSP::Diagnostic Tree::report_error(TSNode p_node) {
+	// An ERROR node swallows everything the parser couldn't fit, which can be several
+	// lines (e.g. a whole theme header). For multi-line errors, anchor on the last
+	// non-empty child: that is where parsing actually gave up.
+	TSNode target = p_node;
+	if (ts_node_start_point(p_node).row != ts_node_end_point(p_node).row) {
+		for (uint32_t i = ts_node_child_count(p_node); i > 0; i--) {
+			TSNode child = ts_node_child(p_node, i - 1);
+			if (ts_node_end_byte(child) > ts_node_start_byte(child)) {
+				target = child;
+				break;
+			}
+		}
+	}
+
+	LSP::Diagnostic diag;
+	TSPoint start = ts_node_start_point(target);
+	TSPoint end = ts_node_end_point(target);
+	widen_if_empty(target, start, end);
+
+	String text = snippet(target);
+	diag.message = text.is_empty() ? String("Syntax error") : vformat("Unexpected \"%s\"", text);
+	diag.range.start = LSP::Position(start.row, start.column);
+	diag.range.end = LSP::Position(end.row, end.column);
+	diag.source = "gdstyle";
+	diag.severity = LSP::DiagnosticSeverity::Error;
+	return diag;
+}
+void Tree::walk(TSNode p_node) {
+	// Check MISSING/ERROR before has_error: both also report has_error() == true.
+	if (ts_node_is_missing(p_node)) {
+		diagnostics.push_back(report_missing(p_node));
+		return;
+	}
+	if (ts_node_is_error(p_node)) {
+		// Don't descend: an ERROR node's children are the pieces the parser kept,
+		// and reporting them separately would only duplicate this diagnostic.
+		diagnostics.push_back(report_error(p_node));
+		return;
+	}
+	if (!ts_node_has_error(p_node)) {
+		return; // whole subtree is clean
+	}
+	for (uint32_t i = 0; i < ts_node_child_count(p_node); i++) {
+		walk(ts_node_child(p_node, i));
+	}
+}
+
+Tree::Tree() : src(""), tree(nullptr), char_src("") {
+}
+Tree &Tree::operator=(const Tree &p_other) {
 	if (p_other.tree != nullptr) {
 		tree = ts_tree_copy(p_other.tree);
 	}
 	char_src = p_other.char_src;
 	src = p_other.src;
+	diagnostics = p_other.diagnostics;
 	return *this;
 }
-TreeParser::Tree::Tree(const Tree &p_other) {
+
+Tree::Tree(const Tree &p_other) {
 	if (p_other.tree != nullptr) {
 		tree = ts_tree_copy(p_other.tree);
 	}
 	char_src = p_other.char_src;
 	src = p_other.src;
+	diagnostics = p_other.diagnostics;
 }
-TreeParser::Tree::~Tree() {
+Tree::~Tree() {
 	if (tree != nullptr) {
 		ts_tree_delete(tree);
 	}
 }
-TreeParser::Tree::operator TSTree *() {
+Tree::operator TSTree *() {
 	return tree;
 }
+godot::Vector<LSP::Diagnostic> Tree::get_diagnostics() {
+	return diagnostics;
+}
+
 } //namespace GDStyle::Parser

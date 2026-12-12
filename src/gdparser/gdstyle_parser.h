@@ -1,6 +1,7 @@
 #pragma once
 #include "godot_cpp/classes/ref.hpp"
 #include "godot_cpp/classes/theme.hpp"
+#include "lsp/godot_lsp.h"
 #include <tree_sitter/api.h>
 #include <cstring>
 using namespace godot;
@@ -62,30 +63,49 @@ constexpr const char *get_section_name_from_data_type(Theme::DataType p_data_typ
 	}
 }
 
+class Tree {
+private:
+	friend class TreeParser;
+	TSTree *tree = nullptr;
+	Tree(TSTree *p_tree, const String &p_string);
+	Tree(TSParser *parser, const String &p_string);
+	Vector<LSP::Diagnostic> diagnostics;
+
+	bool is_continuation_byte(char p_byte);
+
+	uint32_t utf8_sequence_length(char p_lead);
+
+	// Editors draw nothing for an empty range, which is what MISSING nodes have.
+	// Widen it by one character, backwards if we're at the end of the line.
+	void widen_if_empty(TSNode p_node, TSPoint &r_start, TSPoint &r_end);
+	static constexpr uint32_t MAX_SNIPPET_BYTES = 40;
+	// First line of the node's text, capped, for use in messages.
+	String snippet(TSNode p_node);
+
+	LSP::Diagnostic report_missing(TSNode p_node);
+
+	LSP::Diagnostic report_error(TSNode p_node);
+
+	void walk(TSNode p_node);
+
+public:
+	Tree();
+
+	String src;
+	CharString char_src;
+	Tree &operator=(const Tree &p_other);
+
+	Tree(const Tree &p_other);
+	~Tree();
+	operator TSTree *();
+	Vector<LSP::Diagnostic> get_diagnostics();
+};
+
 class TreeParser {
 private:
 	TSParser *parser = nullptr;
 
 public:
-	class Tree {
-	private:
-		friend class TreeParser;
-		TSTree *tree = nullptr;
-		Tree(TSTree *p_tree, const String &p_string);
-		Tree(TSParser *parser, const String &p_string);
-
-	public:
-		Tree();
-
-		String src;
-		CharString char_src;
-		Tree &operator=(const Tree &p_other);
-
-		Tree(const Tree &p_other);
-		~Tree();
-		operator TSTree *();
-	};
-
 public:
 	TreeParser();
 	~TreeParser();

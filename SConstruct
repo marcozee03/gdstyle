@@ -41,6 +41,7 @@ env.Append(CPPPATH=["src/"])
 sources = [
     Glob("src/*.cpp"),
     Glob("src/gdparser/*.cpp"),
+    Glob("src/gdparser/nodes/*.cpp"),
     Glob("src/lsp/*.cpp"),
     Glob("src/*.c"),
     ["thirdparty/tree-sitter/lib/src/lib.c"],

@@ -18,7 +18,6 @@ struct MemberAccess {
 	Variant evaluate() {
 		bool valid;
 		Variant v = object.get_named(property, valid);
-		print_line("OBJ: ", object, " Prop: ", property, " Value: ", v);
 		return v;
 	}
 };

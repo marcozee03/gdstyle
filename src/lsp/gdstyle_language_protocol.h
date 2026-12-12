@@ -39,6 +39,7 @@
 #include "godot_cpp/classes/tcp_server.hpp"
 #include "godot_cpp/classes/wrapped.hpp"
 #include "godot_cpp/templates/hash_map.hpp"
+#include "godot_cpp/variant/array.hpp"
 #include "godot_cpp/variant/packed_string_array.hpp"
 #include <tree_sitter/api.h>
 
@@ -88,17 +89,17 @@ private:
 		 * to the server the `text` might not be persisted.
 		 */
 		HashMap<String, LSP::TextDocumentItem> managed_files;
-		HashMap<String, TreeParser::Tree> parse_results;
+		HashMap<String, Tree> parse_results;
 
 		void remove_cached_parser(const String &p_path) {
-			HashMap<String, TreeParser::Tree>::Iterator cached = parse_results.find(p_path);
+			HashMap<String, Tree>::Iterator cached = parse_results.find(p_path);
 			if (cached) {
 				parse_results.remove(cached);
 			}
 		}
 
-		TreeParser::Tree parse_script(const String &p_path) {
-			TreeParser::Tree tree = GDStyleLanguageProtocol::get_singleton()->parser.parse(
+		Tree parse_script(const String &p_path) {
+			Tree tree = GDStyleLanguageProtocol::get_singleton()->parser.parse(
 					managed_files[p_path].text);
 			parse_results[p_path] = tree;
 			return tree;
@@ -158,11 +159,14 @@ public:
 
 	// Completion
 	Array lsp_completion(const Dictionary &p_params);
+	void publish_diagnostics(const String &p_uri);
+	Array document_symbol(const Dictionary &p_params);
+	Variant hover(const Dictionary &p_params);
 	/**
 	 * Returns parse results for the given path, using the cache if available.
 	 * If no such file exists, or the file is not a GDScript file a `nullptr` is returned.
 	 */
-	TreeParser::Tree get_parse_result(const String &p_path);
+	Tree get_parse_result(const String &p_path);
 	/**
 	 * Returns the HTML tags the client can render inside Markdown content, e.g. `span`.
 	 * Defaults to an empty set if no client is connected.
@@ -185,4 +189,5 @@ private:
 	Array get_theme_item_completion(TSNode node, const State &state);
 	godot::Array compelete_references(TSNode node, const State &p_state);
 	godot::Array complete_object_initializer_properties(TSNode node, const State &p_state);
+	godot::Array list_control_nodes();
 };

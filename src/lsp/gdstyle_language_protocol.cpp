@@ -1,7 +1,9 @@
 #include "gdstyle_language_protocol.h"
 
 #include "gdparser/gdstyle_parser.h"
+#include "gdparser/nodes/assignment.h"
 #include "gdparser/nodes/theme_target.h"
+#include "gdparser/serializer.h"
 #include "gdparser/state.h"
 #include "godot_cpp/classes/editor_settings.hpp"
 #include "godot_cpp/classes/gd_script_language_protocol.hpp"
@@ -213,7 +215,6 @@ Variant GDStyleLanguageProtocol::initialize(const Dictionary &p_params) {
 		}
 	}
 
-	LSP::TextDocumentSyncOptions sync;
 	// Handle client capabilities.
 	Dictionary capabilities = p_params["capabilities"];
 	client->behavior.use_snippets_for_brace_completion = get_deep(capabilities, false,
@@ -365,13 +366,13 @@ void GDStyleLanguageProtocol::lsp_did_open(const Dictionary &p_params) {
 		return;
 	}
 
-	//TODO: fixuri
-	String path = document.uri;
+	String uri = document.uri;
 	/// An open notification must not be sent more than once without a corresponding close notification send before.
-	ERR_FAIL_COND_MSG(client->managed_files.has(path), "LSP: Client is opening already opened file.");
+	ERR_FAIL_COND_MSG(client->managed_files.has(uri), "LSP: Client is opening already opened file.");
 
-	client->managed_files[path] = document;
-	client->parse_script(path);
+	client->managed_files[uri] = document;
+	client->parse_script(uri);
+	publish_diagnostics(uri);
 }
 
 void GDStyleLanguageProtocol::lsp_did_change(const Dictionary &p_params) {
@@ -380,9 +381,8 @@ void GDStyleLanguageProtocol::lsp_did_change(const Dictionary &p_params) {
 	LSP::TextDocumentIdentifier identifier;
 	identifier.load(p_params["textDocument"]);
 
-	//TODO: fixuri
-	String path = identifier.uri;
-	LSP::TextDocumentItem *document = client->managed_files.getptr(path);
+	String uri = identifier.uri;
+	LSP::TextDocumentItem *document = client->managed_files.getptr(uri);
 
 	/// Before a client can change a text document it must claim ownership of its content using the textDocument/didOpen notification.
 	ERR_FAIL_COND_MSG(document == nullptr, "LSP: Client is changing file without opening it.");
@@ -402,7 +402,8 @@ void GDStyleLanguageProtocol::lsp_did_change(const Dictionary &p_params) {
 	event.load(contentChanges.back());
 	document->text = event.text;
 
-	client->parse_script(path);
+	client->parse_script(uri);
+	publish_diagnostics(uri);
 }
 
 void GDStyleLanguageProtocol::lsp_did_close(const Dictionary &p_params) {
@@ -411,47 +412,15 @@ void GDStyleLanguageProtocol::lsp_did_close(const Dictionary &p_params) {
 	LSP::TextDocumentIdentifier identifier;
 	identifier.load(p_params["textDocument"]);
 
-	//TODO: fix_to_path
-	String path = identifier.uri;
-	bool was_opened = client->managed_files.erase(path);
-	client->remove_cached_parser(path);
+	String uri = identifier.uri;
+	bool was_opened = client->managed_files.erase(uri);
+	client->remove_cached_parser(uri);
 
 	/// A close notification requires a previous open notification to be sent.
 	ERR_FAIL_COND_MSG(!was_opened, "LSP: Client is closing file without opening it.");
 }
 godot::String GDStyleLanguageProtocol::uri_to_path(const String &p_uri) {
 	return GDScriptLanguageProtocol::get_singleton()->get_workspace()->get_file_path(p_uri);
-}
-TSNode find_cool_parent(TSNode node) {
-	ERR_FAIL_COND_V_MSG(ts_node_is_null(node), TSNode(), "Could not parse null TSNode");
-	TSNode parent = node;
-	int i = 0;
-	while (!ts_node_is_null(parent)) {
-		parent = ts_node_parent(parent);
-		if (ts_node_is_null(parent)) {
-			break;
-		}
-		print_line(i, ":", ts_node_type(parent));
-		if (node_is(parent, "ERROR")) {
-			i++;
-			continue;
-		}
-		if (node_is(parent, "reference")) {
-			return parent;
-		}
-		if (node_is(parent, "assignment")) {
-			return parent;
-		}
-
-		if (node_is(parent, "section")) {
-			return parent;
-		}
-		if (node_is(parent, "theme_declaration")) {
-			return parent;
-		}
-		i++;
-	}
-	return parent;
 }
 
 Array GDStyleLanguageProtocol::lsp_completion(const Dictionary &p_params) {
@@ -462,7 +431,7 @@ Array GDStyleLanguageProtocol::lsp_completion(const Dictionary &p_params) {
 	params.load(p_params);
 	Dictionary request_data = params.to_json();
 
-	TreeParser::Tree tree = get_parse_result(params.textDocument.uri);
+	Tree tree = get_parse_result(params.textDocument.uri);
 	TSNode node = ts_tree_root_node(tree);
 
 	State state(node, tree.src);
@@ -475,6 +444,27 @@ Array GDStyleLanguageProtocol::lsp_completion(const Dictionary &p_params) {
 		_parent = ts_node_parent(_parent);
 		if (ts_node_is_null(_parent)) {
 			break;
+		}
+	}
+	if (check_inheritance(descendant, { "ERROR", "source_file" })) {
+		LSP::CompletionItem item;
+		item.label = "const";
+		item.kind = LSP::CompletionItemKind::Keyword;
+		if (ts_node_is_null(ts_node_prev_sibling(descendant))) {
+			arr.append_array(list_control_nodes());
+		} else if (state.text(ts_node_prev_sibling(descendant)) != "const") {
+			item.label = "extends";
+		}
+		arr.append(item.to_json(true));
+	}
+	if (check_inheritance(descendant, { "theme_target" })) {
+		if (state.text(ts_node_prev_sibling(descendant)) == "extends") {
+			arr.append_array(list_control_nodes());
+		} else {
+			LSP::CompletionItem item;
+			item.label = "extends";
+			item.kind = LSP::CompletionItemKind::Keyword;
+			arr.append(item.to_json(true));
 		}
 	}
 	if (check_inheritance(descendant, { "reference" })) {
@@ -512,13 +502,59 @@ Array GDStyleLanguageProtocol::lsp_completion(const Dictionary &p_params) {
 	// 	compitem.label = item;
 	// 	arr.push_back(compitem.to_json());
 	// }
-	//TODO: completion
 	return arr;
 }
-TreeParser::Tree GDStyleLanguageProtocol::get_parse_result(const String &p_path) {
-	LSP_CLIENT_V(TreeParser::Tree());
+void GDStyleLanguageProtocol::publish_diagnostics(const String &p_uri) {
+	Array errors;
+	const Vector<LSP::Diagnostic> &list = get_parse_result(p_uri).get_diagnostics();
+	errors.resize(list.size());
+	for (int i = 0; i < list.size(); ++i) {
+		errors[i] = list[i].to_json();
+	}
 
-	TreeParser::Tree *cached_parser = client->parse_results.getptr(p_path);
+	Dictionary dict;
+	dict["diagnostics"] = errors;
+	dict["uri"] = p_uri;
+	notify_client("textDocument/publishDiagnostics", dict);
+}
+godot::Array GDStyleLanguageProtocol::document_symbol(const Dictionary &p_params) {
+	Dictionary params = p_params["textDocument"];
+	String uri = params["uri"];
+	String path = ""; //TODO:
+	Array arr;
+	return arr;
+}
+godot::Variant GDStyleLanguageProtocol::hover(const Dictionary &p_params) {
+	LSP::TextDocumentPositionParams params;
+	params.load(p_params);
+
+	Tree tree = get_parse_result(params.textDocument.uri);
+	TSNode node = ts_tree_root_node(tree);
+
+	State state(node, tree.src);
+	TSPoint pt;
+	pt.row = static_cast<uint32_t>(params.position.line);
+	pt.column = static_cast<uint32_t>(params.position.character);
+	TSNode descendant = ts_node_named_descendant_for_point_range(node, (pt.column == 0) ? pt : TSPoint{ pt.row, pt.column - 1 }, pt);
+	TSNode parent = descendant;
+	if (node_is(descendant, "const_declaration")) {
+		LSP::Hover hover;
+		Assignment declaration = Nodes::Assignment::parse_const_declaration(descendant, state);
+		hover.contents = vformat("**%s**\n\n---\n\n%s = %s", declaration.value.get_type_name(declaration.value.get_type()), declaration.name, serialize_variant_or_resource(declaration.value));
+		return hover.to_json();
+	} else if (check_inheritance_loose(descendant, { "const_declaration" })) {
+		LSP::Hover hover;
+		Assignment declaration = Nodes::Assignment::parse_const_declaration(find_ancestor(descendant, "const_declaration"), state);
+		hover.contents = vformat("**%s**\n\n---\n\n%s = %s", declaration.value.get_type_name(declaration.value.get_type()), declaration.name, serialize_variant_or_resource(declaration.value));
+		return hover.to_json();
+	}
+	return Variant();
+}
+
+Tree GDStyleLanguageProtocol::get_parse_result(const String &p_path) {
+	LSP_CLIENT_V(Tree());
+
+	Tree *cached_parser = client->parse_results.getptr(p_path);
 	if (cached_parser == nullptr) {
 		return client->parse_script(p_path);
 	}
@@ -542,15 +578,15 @@ GDStyleLanguageProtocol::GDStyleLanguageProtocol() {
 	set_method("textDocument/didCLose", callable_mp(this, &GDStyleLanguageProtocol::lsp_did_close));
 	set_method("textDocument/didChange", callable_mp(this, &GDStyleLanguageProtocol::lsp_did_change));
 	set_method("textDocument/didSave", callable_mp(text_document.ptr(), &GDStyleTextDocument::didSave));
+	set_method("textDocument/completion", callable_mp(this, &GDStyleLanguageProtocol::lsp_completion));
+	set_method("textDocument/documentSymbol", callable_mp(this, &GDStyleLanguageProtocol::document_symbol));
 
-	SET_DOCUMENT_METHOD(documentSymbol);
 	SET_DOCUMENT_METHOD(documentHighlight);
-	SET_DOCUMENT_METHOD(completion);
 	SET_DOCUMENT_METHOD(rename);
 	SET_DOCUMENT_METHOD(prepareRename);
 	SET_DOCUMENT_METHOD(references);
 	SET_DOCUMENT_METHOD(documentLink);
-	SET_DOCUMENT_METHOD(hover);
+	set_method("textDocument/hover", callable_mp(this, &GDStyleLanguageProtocol::hover));
 	SET_DOCUMENT_METHOD(definition);
 	SET_DOCUMENT_METHOD(declaration);
 	SET_DOCUMENT_METHOD(signatureHelp);
@@ -668,6 +704,20 @@ godot::Array GDStyleLanguageProtocol::complete_object_initializer_properties(TSN
 		arr.push_back(item.to_json(true));
 	}
 	return arr;
+}
+godot::Array GDStyleLanguageProtocol::list_control_nodes() {
+	PackedStringArray frontier = { "Control" };
+	Array ret;
+	while (!frontier.is_empty()) {
+		String control = frontier[frontier.size() - 1];
+		frontier.remove_at(frontier.size() - 1);
+		LSP::CompletionItem comp;
+		comp.label = control;
+		comp.kind = LSP::CompletionItemKind::Class;
+		ret.push_back(comp.to_json(true));
+		frontier.append_array(ClassDB::get_inheriters_from_class(control));
+	}
+	return ret;
 }
 
 godot::Array GDStyleLanguageProtocol::get_theme_item_completion(TSNode node, const State &p_state) {

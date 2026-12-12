@@ -35,7 +35,6 @@ Section ThemeDeclaration::parse_section(TSNode n, const State &p_state) {
 void ThemeDeclaration::apply_to_theme(State &p_state) {
 	for (auto target : targets) {
 		p_state.theme->add_type(target.name);
-		// print_line("Target:", target.name, target.base);
 		if (!target.base.is_empty()) {
 			p_state.theme->set_type_variation(target.name, target.base);
 		}

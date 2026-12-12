@@ -27,7 +27,6 @@ godot::Variant GDStyleFormatLoader::_load(const String &p_path, const String &p_
 	return theme;
 }
 godot::PackedStringArray GDStyleFormatLoader::_get_dependencies(const String &p_path, bool p_add_types) const {
-	print_line("Get Dependecies");
 	String file = FileAccess::get_file_as_string(p_path);
 	PackedStringArray arr;
 	if (file == "") {

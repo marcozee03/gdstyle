@@ -21,7 +21,6 @@ String serialize_resource(Ref<Resource> p_res, bool embed_using_scene_unique_id,
 		return '"' + uid + '"';
 	} else if (p_res->is_built_in()) {
 		if (embed_using_scene_unique_id && !p_res->get_scene_unique_id().is_empty()) {
-			print_line("Ser Scene Unique ID", p_res->get_scene_unique_id());
 			return p_res->get_scene_unique_id();
 		}
 		//Embedded Resource;
@@ -29,7 +28,6 @@ String serialize_resource(Ref<Resource> p_res, bool embed_using_scene_unique_id,
 		buffer += p_res->get_class();
 		buffer += "{\n";
 		bool first = true;
-		print_line("Scene Unique ID:", p_res->get_scene_unique_id());
 		for (auto obj : p_res->get_property_list()) {
 			PropertyInfo prop = PropertyInfo::from_dict(obj);
 			if (!should_serialize(prop, p_res)) {

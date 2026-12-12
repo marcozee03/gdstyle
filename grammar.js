@@ -5,6 +5,7 @@
 const arg_list = (rule) =>
   optional(seq(rule, repeat(seq(optional(","), rule))));
 const list = (rule) => repeat(seq(rule, optional(",")));
+const strict_list = (rule) => optional(seq(rule, repeat(seq(",", rule))));
 
 const gen_assignment = (value) =>
   seq(
@@ -40,7 +41,7 @@ export default grammar({
 
     theme_declaration: ($) =>
       seq(
-        arg_list(field("target", $.theme_target)),
+        strict_list(field("target", $.theme_target)),
         ":",
         seq(
           $._indent,
@@ -68,7 +69,7 @@ export default grammar({
       seq(field("type", $.identifier), "{", arg_list($.named_argument), "}"),
 
     variant_initializer: ($) =>
-      seq(field("type", $.identifier), "(", arg_list($._value), ")"),
+      seq(field("type", $.identifier), "(", strict_list($._value), ")"),
 
     named_argument: ($) =>
       seq(field("name", $.identifier), "=", field("value", $._value)),
@@ -118,12 +119,22 @@ export default grammar({
 
     // Tokens
     identifier: ($) => /[A-Za-z_][A-Za-z0-9_]*/,
-    float: ($) => /-?\d+\.\d+/,
+    float: ($) =>
+      token(
+        seq(
+          optional("-"),
+          choice(/\d+\.\d+([eE][+-]?\d+)?/, /\d+[eE][+-]?\d+/, "nan", "inf"),
+        ),
+      ),
     integer: ($) =>
       token(
         seq(
           optional("-"),
-          choice(/0x[0-9a-fA-F][0-9a-fA-F_]*/, /0b[01][01_]*/, /\d[\d_]*/),
+          choice(
+            /0[xX][0-9a-fA-F][0-9a-fA-F_]*/,
+            /0[bB][01][01_]*/,
+            /\d[\d_]*/,
+          ),
         ),
       ),
     color: ($) =>
