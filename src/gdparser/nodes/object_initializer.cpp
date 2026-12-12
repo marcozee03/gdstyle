@@ -6,7 +6,6 @@
 #include "godot_cpp/classes/script.hpp"
 #include "godot_cpp/core/class_db.hpp"
 #include "godot_cpp/variant/variant.hpp"
-#include "named_argument.h"
 
 namespace GDStyle::Parser::Nodes {
 ObjectInitializer ObjectInitializer::parse(TSNode node, const State &p_state) {
@@ -17,8 +16,8 @@ ObjectInitializer ObjectInitializer::parse(TSNode node, const State &p_state) {
 	uint32_t count = ts_node_named_child_count(node);
 	for (uint32_t i = 0; i < count; i++) {
 		auto child = ts_node_named_child(node, i);
-		if (node_is(child, "named_argument")) {
-			call.arguments.push_back(NamedArgument::parse(child, p_state));
+		if (node_is(child, "assignment")) {
+			call.arguments.push_back(Assignment::parse(child, p_state));
 		}
 	}
 	return call;

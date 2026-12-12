@@ -494,7 +494,7 @@ Array GDStyleLanguageProtocol::lsp_completion(const Dictionary &p_params) {
 		arr.push_back(item.to_json());
 	} else if (check_inheritance(descendant, { "ERROR", "section" }) || check_inheritance(descendant, { "assignment", "section" })) {
 		arr.append_array(get_theme_item_completion(descendant, state));
-	} else if (check_inheritance_loose(descendant, { "named_argument", "object_initializer" }) || check_inheritance(descendant, { "ERROR", "object_initializer" })) {
+	} else if (check_inheritance_loose(descendant, { "assignment", "object_initializer" }) || check_inheritance(descendant, { "ERROR", "object_initializer" })) {
 		arr.append_array(complete_object_initializer_properties(descendant, state));
 	}
 	// for (auto item : ThemeDB::get_singleton()->get_default_theme()->get_stylebox_list("Button")) {

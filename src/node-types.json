@@ -222,72 +222,6 @@
     }
   },
   {
-    "type": "named_argument",
-    "named": true,
-    "fields": {
-      "name": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "identifier",
-            "named": true
-          }
-        ]
-      },
-      "value": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "boolean",
-            "named": true
-          },
-          {
-            "type": "color",
-            "named": true
-          },
-          {
-            "type": "float",
-            "named": true
-          },
-          {
-            "type": "integer",
-            "named": true
-          },
-          {
-            "type": "member_access",
-            "named": true
-          },
-          {
-            "type": "method_call",
-            "named": true
-          },
-          {
-            "type": "null",
-            "named": true
-          },
-          {
-            "type": "object_initializer",
-            "named": true
-          },
-          {
-            "type": "reference",
-            "named": true
-          },
-          {
-            "type": "string",
-            "named": true
-          },
-          {
-            "type": "variant_initializer",
-            "named": true
-          }
-        ]
-      }
-    }
-  },
-  {
     "type": "object_initializer",
     "named": true,
     "fields": {
@@ -307,7 +241,7 @@
       "required": false,
       "types": [
         {
-          "type": "named_argument",
+          "type": "assignment",
           "named": true
         }
       ]

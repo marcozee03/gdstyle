@@ -2,10 +2,11 @@
 // @ts-check
 
 // Call arguments: comma is optional and only allowed *between* items
-const arg_list = (rule) =>
-  optional(seq(rule, repeat(seq(optional(","), rule))));
+const arg_list = (rule, term) =>
+  optional(seq(rule, repeat(seq(choice(",", optional(term)), rule))));
 const list = (rule) => repeat(seq(rule, optional(",")));
-const strict_list = (rule) => optional(seq(rule, repeat(seq(",", rule))));
+const strict_list = (rule, newline) =>
+  optional(seq(rule, repeat(seq(",", optional(newline), rule))));
 
 const gen_assignment = (value) =>
   seq(
@@ -13,7 +14,7 @@ const gen_assignment = (value) =>
     optional(seq(":", field("type", value.type))),
     "=",
     field("value", value.rule),
-    optional(";"),
+    value.term,
   );
 
 export default grammar({
@@ -23,7 +24,7 @@ export default grammar({
   word: ($) => $.identifier,
 
   // Order must match `enum TokenType` in scanner.c
-  externals: ($) => [$._indent, $._dedent, $._error_sentinel],
+  externals: ($) => [$._indent, $._dedent, $._error_sentinel, $._newline],
 
   rules: {
     source_file: ($) =>
@@ -32,16 +33,23 @@ export default grammar({
     const_declaration: ($) => seq("const", $.assignment),
 
     assignment: ($) =>
-      gen_assignment({
-        name: $.identifier,
-        type: $.identifier,
-        rule: $._value,
-      }),
-    _pass: ($) => "pass",
+      seq(choice($._typed_assignment, $._untyped_assignment), $._terminator),
+    _typed_assignment: ($) =>
+      seq(
+        field("name", $.identifier),
+        seq(":", field("type", $.identifier)),
+        "=",
+        field("value", $._value),
+      ),
+    _untyped_assignment: ($) =>
+      seq(field("name", $.identifier), "=", field("value", $._value)),
+
+    _terminator: ($) => choice(";", $._newline),
+    _pass: ($) => seq("pass", $._terminator),
 
     theme_declaration: ($) =>
       seq(
-        strict_list(field("target", $.theme_target)),
+        strict_list(field("target", $.theme_target), $._newline),
         ":",
         seq(
           $._indent,
@@ -61,15 +69,49 @@ export default grammar({
     _body: ($) =>
       seq(
         $._indent,
-        choice(seq(repeat1($.assignment), optional($._pass)), $._pass),
+        choice(
+          seq(
+            repeat1(
+              seq(alias($._untyped_assignment, $.assignment), $._terminator),
+            ),
+            optional($._pass),
+          ),
+          $._pass,
+        ),
         $._dedent,
       ),
 
-    object_initializer: ($) =>
-      seq(field("type", $.identifier), "{", arg_list($.named_argument), "}"),
+    _initializer_list: ($) =>
+      seq(
+        "{",
+        optional(
+          seq(
+            alias($._untyped_assignment, $.assignment),
+            repeat(
+              seq(
+                choice(",", $._newline),
+                alias($._untyped_assignment, $.assignment),
+              ),
+            ),
+            optional($._newline),
+          ),
+        ),
+        "}",
+      ),
 
-    variant_initializer: ($) =>
-      seq(field("type", $.identifier), "(", strict_list($._value), ")"),
+    _call_list: ($) =>
+      seq(
+        "(",
+        optional(
+          seq($._value, repeat(seq(",", optional($._newline), $._value))),
+        ),
+        ")",
+      ),
+
+    object_initializer: ($) =>
+      seq(field("type", $.identifier), $._initializer_list),
+
+    variant_initializer: ($) => seq(field("type", $.identifier), $._call_list),
 
     named_argument: ($) =>
       seq(field("name", $.identifier), "=", field("value", $._value)),
@@ -103,7 +145,7 @@ export default grammar({
           ".",
           field("method", $.identifier),
           "(",
-          arg_list($._value),
+          arg_list($._value, $._newline),
           ")",
         ),
       ),
@@ -117,7 +159,7 @@ export default grammar({
         ),
       ),
 
-    // Tokens
+    // ------------ Tokens -----------------
     identifier: ($) => /[A-Za-z_][A-Za-z0-9_]*/,
     float: ($) =>
       token(

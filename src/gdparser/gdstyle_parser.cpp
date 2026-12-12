@@ -32,11 +32,8 @@ Ref<Theme> TreeParser::parse_gdstyle(const String &p_path, int p_flags) {
 		if (res.is_valid() && !res->get_scene_unique_id().is_empty()) {
 			res->set_scene_unique_id(constants.key);
 			String path = vformat("%s::%s", p_path, constants.key);
-			if (p_flags & ResourceLoader::CACHE_MODE_REPLACE) {
-				res->take_over_path(path);
-			} else {
-				res->set_path(path);
-			}
+                        //HACK: this isn't ideal but it's good enough for handling resource reloading;
+			res->take_over_path(path);
 		}
 	}
 	if (ts_node_has_error(root)) {
