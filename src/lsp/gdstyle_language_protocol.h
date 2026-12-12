@@ -189,5 +189,4 @@ private:
 	Array get_theme_item_completion(TSNode node, const State &state);
 	godot::Array compelete_references(TSNode node, const State &p_state);
 	godot::Array complete_object_initializer_properties(TSNode node, const State &p_state);
-	godot::Array list_control_nodes();
 };

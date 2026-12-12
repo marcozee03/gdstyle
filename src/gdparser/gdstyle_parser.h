@@ -1,6 +1,10 @@
 #pragma once
+#include "godot_cpp/classes/class_db_singleton.hpp"
+#include "godot_cpp/classes/object.hpp"
+#include "godot_cpp/classes/project_settings.hpp"
 #include "godot_cpp/classes/ref.hpp"
 #include "godot_cpp/classes/theme.hpp"
+#include "godot_cpp/core/class_db.hpp"
 #include "lsp/godot_lsp.h"
 #include <tree_sitter/api.h>
 #include <cstring>
@@ -112,5 +116,8 @@ public:
 	Tree parse(const String &p_string);
 
 	Ref<Theme> parse_gdstyle(const String &p_path, int p_flags);
+
+	static Vector<LSP::CompletionItem> list_builtins(const String &p_parent_class);
+	Vector<LSP::CompletionItem> list_globals();
 };
 } //namespace GDStyle::Parser

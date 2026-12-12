@@ -61,6 +61,30 @@ Ref<Theme> TreeParser::parse_gdstyle(const String &p_path, int p_flags) {
 
 	return state.theme;
 }
+godot::Vector<LSP::CompletionItem> TreeParser::list_builtins(const String &p_parent_class) {
+	Vector<LSP::CompletionItem> controls;
+	for (auto child : ClassDB::get_inheriters_from_class(p_parent_class)) {
+		LSP::CompletionItem comp;
+		comp.label = child;
+		comp.kind = LSP::CompletionItemKind::Class;
+		controls.push_back(comp);
+	}
+	return controls;
+}
+godot::Vector<LSP::CompletionItem> TreeParser::list_globals() {
+	Vector<LSP::CompletionItem> controls;
+	for (auto var : ProjectSettings::get_singleton()->get_global_class_list()) {
+		Dictionary dict = var;
+		LSP::CompletionItem comp;
+		comp.label = dict["class"];
+		comp.detail = "extends " + dict["base"].stringify();
+		comp.kind = LSP::CompletionItemKind::Class;
+		comp.documentation = vformat("**%s** extends **%s**\n\n---\n\n%s\n%s", dict["name"], dict["base"], dict["language"], dict["path"]);
+		controls.push_back(comp);
+	}
+	return controls;
+}
+
 Tree::Tree(TSTree *p_tree, const String &p_string) : src(p_string), char_src(p_string.utf8()), tree(p_tree) {
 	walk(ts_tree_root_node(tree));
 }

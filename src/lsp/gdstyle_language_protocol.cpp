@@ -451,7 +451,9 @@ Array GDStyleLanguageProtocol::lsp_completion(const Dictionary &p_params) {
 		item.label = "const";
 		item.kind = LSP::CompletionItemKind::Keyword;
 		if (ts_node_is_null(ts_node_prev_sibling(descendant))) {
-			arr.append_array(list_control_nodes());
+			for (auto compitem : parser.list_builtins("Control")) {
+				arr.append(compitem.to_json());
+			}
 		} else if (state.text(ts_node_prev_sibling(descendant)) != "const") {
 			item.label = "extends";
 		}
@@ -459,7 +461,9 @@ Array GDStyleLanguageProtocol::lsp_completion(const Dictionary &p_params) {
 	}
 	if (check_inheritance(descendant, { "theme_target" })) {
 		if (state.text(ts_node_prev_sibling(descendant)) == "extends") {
-			arr.append_array(list_control_nodes());
+			for (auto compitem : parser.list_builtins("Control")) {
+				arr.append(compitem.to_json(true));
+			}
 		} else {
 			LSP::CompletionItem item;
 			item.label = "extends";
@@ -469,6 +473,36 @@ Array GDStyleLanguageProtocol::lsp_completion(const Dictionary &p_params) {
 	}
 	if (check_inheritance(descendant, { "reference" })) {
 		arr.append_array(compelete_references(ts_node_parent(descendant), state));
+		if (has_ancestor(descendant, "section")) {
+			TSNode section = find_ancestor(descendant, "section");
+			String sec = state.text(field(section, "name"));
+			if (sec == "Styles") {
+				for (auto child : parser.list_builtins("StyleBox")) {
+					child.insertText = child.label + "{}";
+					arr.append(child.to_json(true));
+				}
+			} else if (sec == "Fonts") {
+				for (auto child : parser.list_builtins("Font")) {
+					child.insertText = child.label + "{}";
+					arr.append(child.to_json(true));
+				}
+			} else if (sec == "Icons") {
+				for (auto child : parser.list_builtins("Texture2D")) {
+					child.insertText = child.label + "{}";
+					arr.append(child.to_json(true));
+				}
+			} else if (sec == "Sounds") {
+				for (auto child : parser.list_builtins("AudioStream")) {
+					child.insertText = child.label + "{}";
+					arr.append(child.to_json(true));
+				}
+			}
+		} else {
+			for (auto child : parser.list_builtins("Resource")) {
+				child.insertText = child.label + "{}";
+				arr.append(child.to_json(true));
+			}
+		}
 	} else if (check_inheritance(descendant, { "ERROR", "theme_declaration" })) {
 		LSP::CompletionItem item;
 		item.label = "Constants";
@@ -704,20 +738,6 @@ godot::Array GDStyleLanguageProtocol::complete_object_initializer_properties(TSN
 		arr.push_back(item.to_json(true));
 	}
 	return arr;
-}
-godot::Array GDStyleLanguageProtocol::list_control_nodes() {
-	PackedStringArray frontier = { "Control" };
-	Array ret;
-	while (!frontier.is_empty()) {
-		String control = frontier[frontier.size() - 1];
-		frontier.remove_at(frontier.size() - 1);
-		LSP::CompletionItem comp;
-		comp.label = control;
-		comp.kind = LSP::CompletionItemKind::Class;
-		ret.push_back(comp.to_json(true));
-		frontier.append_array(ClassDB::get_inheriters_from_class(control));
-	}
-	return ret;
 }
 
 godot::Array GDStyleLanguageProtocol::get_theme_item_completion(TSNode node, const State &p_state) {
