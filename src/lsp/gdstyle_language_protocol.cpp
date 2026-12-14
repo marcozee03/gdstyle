@@ -1,10 +1,8 @@
 #include "gdstyle_language_protocol.h"
-
 #include "gdparser/gdstyle_parser.h"
 #include "gdparser/nodes/assignment.h"
-#include "gdparser/nodes/theme_target.h"
+#include "gdparser/nodes/utils.h"
 #include "gdparser/serializer.h"
-#include "gdparser/state.h"
 #include "godot_cpp/classes/editor_settings.hpp"
 #include "godot_cpp/classes/gd_script_language_protocol.hpp"
 #include "godot_cpp/classes/gd_script_workspace.hpp"
@@ -37,6 +35,14 @@ GDStyleLanguageProtocol *GDStyleLanguageProtocol::singleton = nullptr;
 
 using namespace GDStyle::Parser;
 using namespace GDStyle::Parser::Nodes;
+Array to_json(Vector<LSP::CompletionItem> p_vec) {
+	Array arr;
+	arr.resize(p_vec.size());
+	for (int i = 0; i < p_vec.size(); i++) {
+		arr[i] = p_vec[i].to_json(true);
+	}
+	return arr;
+}
 Error GDStyleLanguageProtocol::LSPeer::handle_data() {
 	int read = 0;
 	// Read headers
@@ -434,19 +440,11 @@ Array GDStyleLanguageProtocol::lsp_completion(const Dictionary &p_params) {
 	Tree tree = get_parse_result(params.textDocument.uri);
 	TSNode node = ts_tree_root_node(tree);
 
-	State state(node, tree.src);
 	TSPoint pt;
 	pt.row = static_cast<uint32_t>(params.position.line);
 	pt.column = static_cast<uint32_t>(params.position.character);
 	TSNode descendant = ts_node_named_descendant_for_point_range(node, (pt.column == 0) ? pt : TSPoint{ pt.row, pt.column - 1 }, pt);
-	TSNode _parent = descendant;
-	while (!ts_node_is_null(_parent)) {
-		_parent = ts_node_parent(_parent);
-		if (ts_node_is_null(_parent)) {
-			break;
-		}
-	}
-	if (check_inheritance(descendant, { "ERROR", "source_file" })) {
+	if (inherits_directly(descendant, { "ERROR", "source_file" })) {
 		LSP::CompletionItem item;
 		item.label = "const";
 		item.kind = LSP::CompletionItemKind::Keyword;
@@ -454,13 +452,13 @@ Array GDStyleLanguageProtocol::lsp_completion(const Dictionary &p_params) {
 			for (auto compitem : parser.list_builtins("Control")) {
 				arr.append(compitem.to_json());
 			}
-		} else if (state.text(ts_node_prev_sibling(descendant)) != "const") {
+		} else if (tree.text(ts_node_prev_sibling(descendant)).stringify() != "const") {
 			item.label = "extends";
 		}
 		arr.append(item.to_json(true));
 	}
-	if (check_inheritance(descendant, { "theme_target" })) {
-		if (state.text(ts_node_prev_sibling(descendant)) == "extends") {
+	if (inherits_directly(descendant, { "theme_target" })) {
+		if (tree.text(ts_node_prev_sibling(descendant)).stringify() == "extends") {
 			for (auto compitem : parser.list_builtins("Control")) {
 				arr.append(compitem.to_json(true));
 			}
@@ -471,65 +469,57 @@ Array GDStyleLanguageProtocol::lsp_completion(const Dictionary &p_params) {
 			arr.append(item.to_json(true));
 		}
 	}
-	if (check_inheritance(descendant, { "reference" })) {
-		arr.append_array(compelete_references(ts_node_parent(descendant), state));
-		if (has_ancestor(descendant, "section")) {
-			TSNode section = find_ancestor(descendant, "section");
-			String sec = state.text(field(section, "name"));
-			if (sec == "Styles") {
-				for (auto child : parser.list_builtins("StyleBox")) {
-					child.insertText = child.label + "{}";
-					arr.append(child.to_json(true));
-				}
-			} else if (sec == "Fonts") {
-				for (auto child : parser.list_builtins("Font")) {
-					child.insertText = child.label + "{}";
-					arr.append(child.to_json(true));
-				}
-			} else if (sec == "Icons") {
-				for (auto child : parser.list_builtins("Texture2D")) {
-					child.insertText = child.label + "{}";
-					arr.append(child.to_json(true));
-				}
-			} else if (sec == "Sounds") {
-				for (auto child : parser.list_builtins("AudioStream")) {
-					child.insertText = child.label + "{}";
-					arr.append(child.to_json(true));
+	if (node_is(descendant, "member_access")) {
+		TSNode assignment = find_ancestor(descendant, "assignment");
+		//TODO: find a way to do member access completion??? variants member aren't stored in class db;
+	} else if (inherits_directly(descendant, { "reference" })) {
+		if (has_ancestor(descendant, "object_initializer")) {
+			TSNode assignment = find_ancestor(descendant, "assignment");
+			TSNode initializer = find_ancestor(descendant, "object_initializer");
+			String class_name = tree.text(field(initializer, "type")).stringify();
+			String property = tree.text(field(assignment, "name")).stringify();
+			TypeInfo property_type;
+			if (ClassDB::class_exists(class_name)) {
+				for (auto dict : ClassDB::class_get_property_list(class_name, false)) {
+					property_type = TypeInfo(PropertyInfo::from_dict(dict));
+					break;
 				}
 			}
+			arr.append_array(to_json(tree.complete_references(property_type)));
+		} else if (has_ancestor(descendant, "section") && !has_ancestor(descendant, "object_initializer")) {
+			TSNode section = find_ancestor(descendant, "section");
+			String sec = tree.text(field(section, "name")).stringify();
+			if (sec == "Styles") {
+				arr.append_array(to_json(tree.complete_references("StyleBox")));
+				arr.append_array(to_json(parser.list_builtins("StyleBox")));
+			} else if (sec == "Fonts") {
+				arr.append_array(to_json(tree.complete_references("Font")));
+				arr.append_array(to_json(parser.list_builtins("Font")));
+			} else if (sec == "Icons") {
+				arr.append_array(to_json(tree.complete_references("Texture2D")));
+				arr.append_array(to_json(parser.list_builtins("Texture2D")));
+			} else if (sec == "Sounds") {
+				arr.append_array(to_json(tree.complete_references("AudioStream")));
+				arr.append_array(to_json(parser.list_builtins("AudioStream")));
+			} else if (sec == "FontSizes" || sec == "Constants") {
+				arr.append_array(to_json(tree.complete_references(Variant::INT)));
+			} else if (sec == "Colors") {
+				arr.append_array(to_json(tree.complete_references(Variant::COLOR)));
+			}
 		} else {
+			arr.append_array(to_json(tree.complete_references("")));
 			for (auto child : parser.list_builtins("Resource")) {
 				child.insertText = child.label + "{}";
 				arr.append(child.to_json(true));
 			}
 		}
-	} else if (check_inheritance(descendant, { "ERROR", "theme_declaration" })) {
-		LSP::CompletionItem item;
-		item.label = "Constants";
-		item.insertText = "Constants:";
-		arr.push_back(item.to_json());
-		item.label = "Colors";
-		item.insertText = "Colors:";
-		arr.push_back(item.to_json());
-		item.label = "Fonts";
-		item.insertText = "Fonts:";
-		arr.push_back(item.to_json());
-		item.label = "FontSizes";
-		item.insertText = "FontSizes:";
-		arr.push_back(item.to_json());
-		item.label = "Sounds";
-		item.insertText = "Sounds:";
-		arr.push_back(item.to_json());
-		item.label = "Icons";
-		item.insertText = "Icons:";
-		arr.push_back(item.to_json());
-		item.label = "Styles";
-		item.insertText = "Styles:";
-		arr.push_back(item.to_json());
-	} else if (check_inheritance(descendant, { "ERROR", "section" }) || check_inheritance(descendant, { "assignment", "section" })) {
-		arr.append_array(get_theme_item_completion(descendant, state));
-	} else if (check_inheritance_loose(descendant, { "assignment", "object_initializer" }) || check_inheritance(descendant, { "ERROR", "object_initializer" })) {
-		arr.append_array(complete_object_initializer_properties(descendant, state));
+	} else if (inherits_directly(descendant, { "ERROR", "theme_declaration" })) {
+		arr.append_array(to_json(parser.get_sections()));
+	} else if (inherits_directly(descendant, { "ERROR", "section" }) || inherits_directly(descendant, { "assignment", "section" })) {
+		arr.append_array(to_json(tree.get_theme_item_completion(descendant)));
+	} else if (inherits_indirectly(descendant, { "assignment", "object_initializer" }) || inherits_directly(descendant, { "ERROR", "object_initializer" })) {
+		String type = tree.text(field(find_ancestor(descendant, "object_initializer"), "type")).stringify();
+		arr.append_array(to_json(parser.complete_object_initializer_properties(type)));
 	}
 	// for (auto item : ThemeDB::get_singleton()->get_default_theme()->get_stylebox_list("Button")) {
 	// 	LSP::CompletionItem compitem;
@@ -565,7 +555,6 @@ godot::Variant GDStyleLanguageProtocol::hover(const Dictionary &p_params) {
 	Tree tree = get_parse_result(params.textDocument.uri);
 	TSNode node = ts_tree_root_node(tree);
 
-	State state(node, tree.src);
 	TSPoint pt;
 	pt.row = static_cast<uint32_t>(params.position.line);
 	pt.column = static_cast<uint32_t>(params.position.character);
@@ -573,12 +562,12 @@ godot::Variant GDStyleLanguageProtocol::hover(const Dictionary &p_params) {
 	TSNode parent = descendant;
 	if (node_is(descendant, "const_declaration")) {
 		LSP::Hover hover;
-		Assignment declaration = Nodes::Assignment::parse_const_declaration(descendant, state);
+		Assignment declaration(descendant, tree);
 		hover.contents = vformat("**%s**\n\n---\n\n%s = %s", declaration.value.get_type_name(declaration.value.get_type()), declaration.name, serialize_variant_or_resource(declaration.value));
 		return hover.to_json();
-	} else if (check_inheritance_loose(descendant, { "const_declaration" })) {
+	} else if (inherits_indirectly(descendant, { "const_declaration" })) {
 		LSP::Hover hover;
-		Assignment declaration = Nodes::Assignment::parse_const_declaration(find_ancestor(descendant, "const_declaration"), state);
+		Assignment declaration(find_closest(descendant, "assignment"), tree);
 		hover.contents = vformat("**%s**\n\n---\n\n%s = %s", declaration.value.get_type_name(declaration.value.get_type()), declaration.name, serialize_variant_or_resource(declaration.value));
 		return hover.to_json();
 	}
@@ -630,65 +619,6 @@ GDStyleLanguageProtocol::GDStyleLanguageProtocol() {
 	set_method("initialize", callable_mp(this, &GDStyleLanguageProtocol::initialize));
 	set_method("initialized", callable_mp(this, &GDStyleLanguageProtocol::initialized));
 }
-TSNode GDStyleLanguageProtocol::find_ancestor(TSNode node, const char *p_node_type) {
-	ERR_FAIL_COND_V_MSG(ts_node_is_null(node), TSNode(), "Could not parse null TSNode");
-	TSNode parent = node;
-	while (!ts_node_is_null(parent)) {
-		parent = ts_node_parent(parent);
-		if (ts_node_is_null(parent)) {
-			break;
-		}
-		if (node_is(parent, p_node_type)) {
-			return parent;
-		}
-	}
-	return parent;
-}
-bool GDStyleLanguageProtocol::has_ancestor(TSNode node, const char *p_node_type) {
-	ERR_FAIL_COND_V_MSG(ts_node_is_null(node), false, "Could not parse null TSNode");
-	TSNode parent = node;
-	while (!ts_node_is_null(parent)) {
-		parent = ts_node_parent(parent);
-		if (ts_node_is_null(parent)) {
-			break;
-		}
-		if (node_is(parent, p_node_type)) {
-			return true;
-		}
-	}
-	return false;
-}
-
-bool GDStyleLanguageProtocol::check_inheritance(TSNode p_node, PackedStringArray p_parents) {
-	TSNode parent_node = p_node;
-	for (auto parent : p_parents) {
-		parent_node = ts_node_parent(parent_node);
-		if (ts_node_is_null(parent_node)) {
-			return false;
-		}
-		if (!node_is(parent_node, parent.utf8().ptr())) {
-			return false;
-		}
-	}
-	return true;
-}
-bool GDStyleLanguageProtocol::check_inheritance_loose(TSNode p_node, PackedStringArray p_parents) {
-	TSNode parent_node = p_node;
-	int inherit_count = 0;
-	while (!ts_node_is_null(parent_node)) {
-		parent_node = ts_node_parent(parent_node);
-		if (ts_node_is_null(parent_node)) {
-			break;
-		}
-		if (node_is(parent_node, p_parents[inherit_count].utf8().ptr())) {
-			inherit_count++;
-		}
-		if (inherit_count >= p_parents.size()) {
-			return true;
-		}
-	}
-	return inherit_count == p_parents.size();
-}
 
 void get_completion_for_theme_type(Array &r_ret, Ref<Theme> theme, Theme::DataType dataType, const String &type, const String &base) {
 	for (auto theme_item : theme->get_theme_item_list(dataType, type)) {
@@ -701,64 +631,6 @@ void get_completion_for_theme_type(Array &r_ret, Ref<Theme> theme, Theme::DataTy
 		item.label = theme_item;
 		r_ret.push_back(item.to_json());
 	}
-}
-godot::Array GDStyleLanguageProtocol::compelete_references(TSNode node, const State &p_state) {
-	Array arr;
-	Ref<Theme> theme = ThemeDB::get_singleton()->get_default_theme();
-	for (auto kv : p_state.constants) {
-		LSP::CompletionItem item;
-		item.label = kv.key;
-		item.kind = LSP::CompletionItemKind::Constant;
-		if (kv.value.get_type() == Variant::OBJECT) {
-			Object *obj = kv.value.get_validated_object();
-			if (obj) {
-				item.detail = obj->get_class();
-			}
-		} else {
-			item.detail = kv.value.get_type_name(kv.value.get_type());
-			item.documentation = kv.value.stringify();
-		}
-		arr.push_back(item.to_json(true));
-	}
-	return arr;
-}
-godot::Array GDStyleLanguageProtocol::complete_object_initializer_properties(TSNode node, const State &p_state) {
-	TSNode initializer = find_ancestor(node, "object_initializer");
-	String class_name = p_state.text(field(initializer, "type"));
-	Array arr;
-	for (auto &dict : ClassDB::class_get_property_list(class_name, false)) {
-		PropertyInfo propInfo = PropertyInfo::from_dict(dict);
-		if (!(propInfo.usage & PROPERTY_USAGE_STORAGE)) {
-			continue;
-		}
-		LSP::CompletionItem item;
-		item.label = propInfo.name;
-		item.detail = propInfo.class_name;
-		item.kind = LSP::CompletionItemKind::Field;
-		arr.push_back(item.to_json(true));
-	}
-	return arr;
-}
-
-godot::Array GDStyleLanguageProtocol::get_theme_item_completion(TSNode node, const State &p_state) {
-	TSNode ancestor = find_ancestor(node, "theme_declaration");
-	TSNode section;
-	if (node_is(node, "section")) {
-		section = node;
-	} else {
-		section = find_ancestor(node, "section");
-	}
-	ENSURE_NODE_IS_V(ancestor, "theme_declaration", Array());
-
-	Vector<ThemeTarget> targets = ThemeTarget::parse_targets(ancestor, p_state);
-	Array arr;
-	Ref<Theme> theme = ThemeDB::get_singleton()->get_default_theme();
-	for (auto target : targets) {
-		Theme::DataType data_type;
-		data_type = get_data_type_from_section(p_state.text(field(section, "name")));
-		get_completion_for_theme_type(arr, theme, data_type, target.name, target.base);
-	}
-	return arr;
 }
 
 #undef SET_DOCUMENT_METHOD

@@ -6,8 +6,9 @@ typedef Vector<Assignment> Section;
 struct ThemeDeclaration {
 	Targets targets;
 	Section sections[Theme::DATA_TYPE_MAX];
-	static ThemeDeclaration parse(TSNode node, const State &p_state);
-	static Section parse_section(TSNode n, const State &p_state);
-	void apply_to_theme(State &p_state);
+	ThemeDeclaration() = default;
+	ThemeDeclaration(TSNode node, const Tree &p_source);
+	static Section parse_section(TSNode n, const Tree &p_source);
+	void apply_to_theme(const Tree &p_state, Ref<Theme> p_theme);
 };
 } //namespace GDStyle::Parser::Nodes

@@ -5,8 +5,9 @@
 const arg_list = (rule, term) =>
   optional(seq(rule, repeat(seq(choice(",", optional(term)), rule))));
 const list = (rule) => repeat(seq(rule, optional(",")));
+// wrap with optional if you want it to be of 0 size;
 const strict_list = (rule, newline) =>
-  optional(seq(rule, repeat(seq(",", optional(newline), rule))));
+  seq(rule, repeat(seq(",", optional(newline), rule)));
 
 const gen_assignment = (value) =>
   seq(
@@ -113,17 +114,12 @@ export default grammar({
 
     variant_initializer: ($) => seq(field("type", $.identifier), $._call_list),
 
-    named_argument: ($) =>
-      seq(field("name", $.identifier), "=", field("value", $._value)),
-
     reference: ($) => $.identifier,
 
     _value: ($) =>
       choice(
-        $.color,
         $.float,
         $.integer,
-        $.string,
         $.boolean,
         $.null,
         $.object_initializer,
@@ -132,6 +128,8 @@ export default grammar({
     _chainable: ($) =>
       choice(
         $.variant_initializer,
+        $.color,
+        $.string,
         $.reference,
         $.method_call,
         $.member_access,
@@ -144,9 +142,7 @@ export default grammar({
           field("object", $._chainable),
           ".",
           field("method", $.identifier),
-          "(",
-          arg_list($._value, $._newline),
-          ")",
+          $._call_list,
         ),
       ),
     member_access: ($) =>
@@ -161,11 +157,12 @@ export default grammar({
 
     // ------------ Tokens -----------------
     identifier: ($) => /[A-Za-z_][A-Za-z0-9_]*/,
-    float: ($) =>
+    float: ($) => choice($._float_literal, "nan", "inf"),
+    _float_literal: ($) =>
       token(
         seq(
           optional("-"),
-          choice(/\d+\.\d+([eE][+-]?\d+)?/, /\d+[eE][+-]?\d+/, "nan", "inf"),
+          choice(/\d+\.\d+([eE][+-]?\d+)?/, /\d+[eE][+-]?\d+/),
         ),
       ),
     integer: ($) =>

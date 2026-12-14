@@ -1,5 +1,5 @@
 #pragma once
-#include "../state.h"
+#include "../tree.h"
 #include "godot_cpp/variant/string.hpp"
 #include "godot_cpp/variant/variant.hpp"
 #include <tree_sitter/api.h>
@@ -9,7 +9,7 @@ struct Assignment {
 	String name = "";
 	String type = "";
 	Variant value;
-	static Assignment parse(TSNode n, const State &p_state);
-	static Assignment parse_const_declaration(TSNode n, const State &p_state);
+	Assignment() = default;
+	Assignment(TSNode n, const Tree &p_source);
 };
 } //namespace GDStyle::Parser::Nodes

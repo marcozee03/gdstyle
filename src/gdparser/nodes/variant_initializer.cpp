@@ -1,26 +1,25 @@
 #include "variant_initializer.h"
-#include "../gdstyle_parser.h"
+#include "gdparser/nodes/utils.h"
 #include "godot_cpp/classes/expression.hpp"
 #include "godot_cpp/variant/utility_functions.hpp"
 #include "godot_cpp/variant/variant.hpp"
 
 namespace GDStyle::Parser::Nodes {
-VariantInitializer VariantInitializer::parse(TSNode node, const State &p_state) {
-	ENSURE_NODE_IS_V(node, "variant_initializer", VariantInitializer());
-	VariantInitializer call;
-	call.type = p_state.text(field(node, "type"));
-	call.expression = p_state.text(node);
-	return call;
+VariantInitializer::VariantInitializer(TSNode node, const Tree &p_source) : Evaluatable(node) {
+	ENSURE_NODE_IS(node, "variant_initializer");
+	type = p_source.text(field(node, "type")).stringify();
+	expression = p_source.text(node).stringify();
 }
-godot::Variant VariantInitializer::to_value() {
+ParseError VariantInitializer::evaluate(const Tree &p_source, Variant &r_ret) {
 	Ref<Expression> exp;
 	exp.instantiate();
 	exp->parse(expression);
-	Variant var = exp->execute();
+	r_ret = exp->execute();
 	if (exp->has_execute_failed()) {
 		UtilityFunctions::str_to_var(expression);
-		print_error("Failure from " + expression);
+		return FAIL(vformat("%s failed to execute: %s", expression, exp->get_error_text()));
 	}
-	return var;
+	return OK();
 }
+
 } //namespace GDStyle::Parser::Nodes

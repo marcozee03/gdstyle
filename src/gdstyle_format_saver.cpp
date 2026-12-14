@@ -1,10 +1,9 @@
 #include "gdstyle_format_saver.h"
-#include "gdparser/gdstyle_parser.h"
+#include "gdparser/nodes/utils.h"
 #include "gdparser/serializer.h"
 #include "godot_cpp/classes/file_access.hpp"
 #include "godot_cpp/classes/resource_loader.hpp"
 #include "godot_cpp/classes/texture2d.hpp"
-#include "godot_cpp/templates/local_vector.hpp"
 namespace GDStyle {
 using namespace Parser;
 void GDStyleFormatSaver::_indent(Ref<FileAccess> p_file, int depth, const String &p_indent) {
@@ -33,7 +32,7 @@ godot::Error GDStyleFormatSaver::_save(const Ref<Resource> &p_resource, const St
 		for (int i = 0; i < Theme::DATA_TYPE_MAX; i++) {
 			_indent(file, indent_level, indent);
 			Theme::DataType data_type = Theme::DataType(i);
-			file->store_string(get_section_name_from_data_type(data_type));
+			file->store_string(Nodes::get_section_name_from_data_type(data_type));
 			file->store_line(":");
 			indent_level++;
 			for (const String &theme_item : theme->get_theme_item_list(data_type, type)) {

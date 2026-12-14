@@ -31,7 +31,6 @@
 #pragma once
 
 #include "gdparser/gdstyle_parser.h"
-#include "gdparser/state.h"
 #include "gdstyle_text_document.h"
 #include "godot_cpp/classes/jsonrpc.hpp"
 #include "godot_cpp/classes/ref_counted.hpp"
@@ -179,14 +178,4 @@ public:
 	~GDStyleLanguageProtocol() {
 		clients.clear();
 	}
-
-private:
-	TSNode find_ancestor(TSNode node, const char *p_node_type);
-	bool has_ancestor(TSNode node, const char *p_node_type);
-	//does not include the type of node itself. ie can check if parent of identifier is [assignment, const_declaration]
-	bool check_inheritance(TSNode node, PackedStringArray p_parents);
-	bool check_inheritance_loose(TSNode node, PackedStringArray p_parents);
-	Array get_theme_item_completion(TSNode node, const State &state);
-	godot::Array compelete_references(TSNode node, const State &p_state);
-	godot::Array complete_object_initializer_properties(TSNode node, const State &p_state);
 };

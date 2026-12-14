@@ -1,27 +1,18 @@
 #include "assignment.h"
-#include "../gdstyle_parser.h"
+#include "gdparser/nodes/utils.h"
 #include <tree_sitter/api.h>
 
 namespace GDStyle::Parser::Nodes {
-Assignment Assignment::parse(TSNode n, const State &p_state) {
-	ENSURE_NODE_IS_V(n, "assignment", Assignment());
-	Assignment d;
-	d.name = p_state.text(field(n, "name"));
+Assignment::Assignment(TSNode n, const Tree &p_state) {
+	if (node_is(n, "const_declaration")) {
+		n = ts_node_named_child(n, 0);
+	}
+	ENSURE_NODE_IS(n, "assignment");
+	name = p_state.text(field(n, "name")).stringify();
 	if (!ts_node_is_null(field(n, "type"))) {
-		d.type = p_state.text(field(n, "type"));
+		type = p_state.text(field(n, "type")).stringify();
 	}
-	d.value = p_state.parse_value(field(n, "value"));
-	return d;
+	value = p_state.parse_value(field(n, "value"));
 }
-Assignment Assignment::parse_const_declaration(TSNode n, const State &p_state) {
-	ENSURE_NODE_IS_V(n, "const_declaration", Assignment());
-	uint32_t child_count = ts_node_named_child_count(n);
-	for (uint32_t i = 0; i < child_count; i++) {
-		TSNode child = ts_node_named_child(n, i);
-		if (node_is(child, "assignment")) {
-			return Assignment::parse(child, p_state);
-		};
-	}
-	return Assignment();
-}
+
 } //namespace GDStyle::Parser::Nodes
