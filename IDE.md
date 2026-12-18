@@ -1,5 +1,9 @@
 # IDE configuration
 
+The port the lsp runs on can be configured in **Network** -> **Language Server** -> **Gdstyle** -> **Remote Port**.
+
+By default the port is set to 6008. Below is configuration specifics for some IDEs (currently only neovim).
+
 ## Neovim
 
 ### Syntax highlighting with tree-sitter

@@ -2,7 +2,7 @@
 
 ## What is it?
 
-A new file format for reading and writing themes. The syntax is a mix of gdscript and CSS. 
+A new file format for reading and writing themes. The syntax is a mix of gdscript and CSS.
 
 ## What it is not
 
@@ -89,11 +89,11 @@ MyCoolButton extends Button:
         pressed = StyleBoxFlat {
         }
 ```
+
 ### .gdstyle vs .egdstyle
 
 The theme editor can edit .gdstyle files. However, .egdstyle is imported as .res and cannot be edited in the theme editor.
 
 ## Configuration / LSP
 
-The extension has a builtin LSP that can be configured in the editor settings in **network** -> **language_server** -> **gdstyle** -> **remote_port**. The LSP runs on port 6008 by default.
-The LSP will need to be configured for your IDE manually. The source code has what you need to configure syntax highlighting with tree-sitter.
+see [IDE.md](IDE.md)
