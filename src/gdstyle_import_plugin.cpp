@@ -20,7 +20,7 @@ godot::TypedArray<godot::Dictionary> GDStyleImportPlugin::_get_import_options(co
 	return {};
 }
 godot::String GDStyleImportPlugin::_get_save_extension() const {
-	return ".res";
+	return "res";
 }
 godot::String GDStyleImportPlugin::_get_resource_type() const {
 	return "Theme";
