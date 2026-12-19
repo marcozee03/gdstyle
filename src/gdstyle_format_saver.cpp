@@ -72,6 +72,6 @@ bool GDStyleFormatSaver::_recognize(const Ref<Resource> &p_resource) const {
 	return p_resource.is_valid() && p_resource->is_class("Theme");
 }
 godot::PackedStringArray GDStyleFormatSaver::_get_recognized_extensions(const Ref<Resource> &p_resource) const {
-	return { "gdstyle" };
+	return { "gdstyle", "egdstyle" };
 };
 } //namespace GDStyle
