@@ -55,6 +55,7 @@ public:
 	godot::Vector<LSP::CompletionItem> complete_references(Variant::Type p_base_type);
 	godot::Vector<LSP::CompletionItem> complete_references(TypeInfo p_base_type);
 	Vector<LSP::CompletionItem> get_theme_item_completion(TSNode node);
+	Vector<LSP::TextEdit> rename(const String &p_constant, const String &p_new_name);
 	void print_ancestors(TSNode node);
 	void semantic_errors();
 };

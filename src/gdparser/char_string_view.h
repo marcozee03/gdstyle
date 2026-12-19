@@ -29,4 +29,33 @@ struct CharStringView {
 	CharStringView shrink_ends_by(int i) {
 		return CharStringView(span.ptr() + i, span.size() - i * 2);
 	}
+	bool operator==(const String &p_other) {
+		return span == p_other.utf8().span();
+	}
+	bool operator==(const CharString &p_other) {
+		return span == p_other.span();
+	}
+	bool operator==(const CharStringView &p_other) {
+		return p_other.span == span;
+	}
+
+	bool operator==(const char *p_other) {
+		if (span.size() != strlen(p_other)) {
+			return false;
+		}
+		return are_spans_equal(span.ptr(), p_other, span.size());
+	}
+	bool operator!=(const String &p_other) {
+		return !(*this == p_other);
+	}
+	bool operator!=(const CharString &p_other) {
+		return !(*this == p_other);
+	}
+	bool operator!=(const CharStringView &p_other) {
+		return !(*this == p_other);
+	}
+
+	bool operator!=(const char *p_other) {
+		return !(*this == p_other);
+	}
 };
