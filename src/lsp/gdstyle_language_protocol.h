@@ -31,7 +31,6 @@
 #pragma once
 
 #include "gdparser/gdstyle_parser.h"
-#include "gdstyle_text_document.h"
 #include "godot_cpp/classes/jsonrpc.hpp"
 #include "godot_cpp/classes/ref_counted.hpp"
 #include "godot_cpp/classes/stream_peer_tcp.hpp"
@@ -121,8 +120,6 @@ private:
 
 	int next_server_id = 0;
 
-	Ref<GDStyleTextDocument> text_document;
-
 	Error on_client_connected();
 	void on_client_disconnected(const int &p_client_id);
 
@@ -139,7 +136,6 @@ protected:
 
 public:
 	_FORCE_INLINE_ static GDStyleLanguageProtocol *get_singleton() { return singleton; }
-	_FORCE_INLINE_ Ref<GDStyleTextDocument> get_text_document() { return text_document; }
 
 	_FORCE_INLINE_ bool is_initialized() const { return _initialized; }
 
@@ -161,6 +157,7 @@ public:
 	void publish_diagnostics(const String &p_uri);
 	Array document_symbol(const Dictionary &p_params);
 	Dictionary lsp_rename(const Dictionary &p_params);
+	Array references(const Dictionary &p_params);
 	Variant hover(const Dictionary &p_params);
 	/**
 	 * Returns parse results for the given path, using the cache if available.

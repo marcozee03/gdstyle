@@ -11,7 +11,6 @@
 #include "godot_cpp/classes/resource_saver.hpp"
 #include "lsp/gdstyle_language_protocol.h"
 #include "lsp/gdstyle_language_server.h"
-#include "lsp/gdstyle_text_document.h"
 
 #if defined(TOOLS_ENABLED) || defined(DEBUG_ENABLED)
 #include "gdstyle_editor_plugin.h"
@@ -31,7 +30,6 @@ void initialize_gdextension_types(ModuleInitializationLevel p_level) {
 			GDREGISTER_INTERNAL_CLASS(GDStyleEditorPlugin);
 			GDREGISTER_INTERNAL_CLASS(GDStyleLanguageProtocol);
 			GDREGISTER_INTERNAL_CLASS(GDStyleLanguageServer);
-			GDREGISTER_INTERNAL_CLASS(GDStyleTextDocument);
 
 			protocol = memnew(GDStyleLanguageProtocol);
 			EditorPlugins::add_by_type<GDStyleEditorPlugin>();

@@ -1814,7 +1814,7 @@ struct ServerCapabilities {
 		// dict["definitionProvider"] = definitionProvider;
 		// dict["typeDefinitionProvider"] = typeDefinitionProvider;
 		// dict["implementationProvider"] = implementationProvider;
-		// dict["referencesProvider"] = referencesProvider;
+		dict["referencesProvider"] = referencesProvider;
 		// dict["documentHighlightProvider"] = documentHighlightProvider;
 		// dict["documentSymbolProvider"] = documentSymbolProvider;
 		// dict["workspaceSymbolProvider"] = workspaceSymbolProvider;

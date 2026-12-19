@@ -98,8 +98,3 @@ void GDStyleLanguageServer::stop() {
 	started = false;
 	print_line("--- GDStyle language server stopped ---");
 }
-
-void register_lsp_types() {
-	GDREGISTER_CLASS(GDStyleLanguageProtocol);
-	GDREGISTER_CLASS(GDStyleTextDocument);
-}
