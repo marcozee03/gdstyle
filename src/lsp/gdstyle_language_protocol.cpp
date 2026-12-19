@@ -617,6 +617,24 @@ godot::Array GDStyleLanguageProtocol::references(const Dictionary &p_params) {
 	}
 	return arr;
 }
+godot::Array GDStyleLanguageProtocol::definition(const Dictionary &p_params) {
+	LSP::TextDocumentPositionParams params;
+	params.load(p_params);
+
+	Tree tree = get_parse_result(params.textDocument.uri);
+	TSNode node = ts_tree_root_node(tree);
+
+	TSPoint pt;
+	pt.row = static_cast<uint32_t>(params.position.line);
+	pt.column = static_cast<uint32_t>(params.position.character);
+	TSNode descendant = ts_node_named_descendant_for_point_range(node, pt, pt);
+	Array arr;
+	for (auto ref : tree.goto_definition(tree.text(descendant).stringify())) {
+		ref.uri = params.textDocument.uri;
+		arr.push_back(ref.to_json());
+	}
+	return arr;
+}
 
 godot::Variant GDStyleLanguageProtocol::hover(const Dictionary &p_params) {
 	LSP::TextDocumentPositionParams params;
@@ -679,8 +697,8 @@ GDStyleLanguageProtocol::GDStyleLanguageProtocol() {
 	SET_DOCUMENT_METHOD(references);
 	// SET_DOCUMENT_METHOD(documentLink);
 	set_method("textDocument/hover", callable_mp(this, &GDStyleLanguageProtocol::hover));
-	// SET_DOCUMENT_METHOD(definition);
-	// SET_DOCUMENT_METHOD(declaration);
+	SET_DOCUMENT_METHOD(definition);
+	set_method("textDocument/declaration", callable_mp(this, &GDStyleLanguageProtocol::definition));
 	// SET_DOCUMENT_METHOD(signatureHelp);
 
 	// SET_COMPLETION_METHOD(resolve);

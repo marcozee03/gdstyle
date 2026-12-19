@@ -158,6 +158,7 @@ public:
 	Array document_symbol(const Dictionary &p_params);
 	Dictionary lsp_rename(const Dictionary &p_params);
 	Array references(const Dictionary &p_params);
+	Array definition(const Dictionary &p_params);
 	Variant hover(const Dictionary &p_params);
 	/**
 	 * Returns parse results for the given path, using the cache if available.

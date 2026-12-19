@@ -436,8 +436,37 @@ godot::Vector<LSP::Location> Tree::find_references(const String &p_constant) {
 	ts_query_cursor_delete(cur); // reuse the cursor for later runs
 	return ret;
 }
-LSP::Location Tree::goto_definition(const String &p_constant) {
-	return LSP::Location();
+Vector<LSP::Location> Tree::goto_definition(const String &p_constant) {
+	if (!constants.has(p_constant)) {
+		return {};
+	}
+	const char *src = R"raw(
+            (const_declaration (assignment name: (identifier) @declaration))
+        )raw";
+	uint32_t err_off;
+	TSQueryError err_type;
+	TSQuery *q = ts_query_new(tree_sitter_gdstyle(), src, strlen(src), &err_off, &err_type);
+	if (!q) { /* err_off is a byte offset into the query string */
+		print_error("in find go to definition %d at byte %u\n", (int)err_type, err_off);
+		return {};
+	}
+
+	TSQueryCursor *cur = ts_query_cursor_new();
+	ts_query_cursor_exec(cur, q, ts_tree_root_node(tree));
+
+	TSQueryMatch m;
+	Vector<LSP::Location> ret;
+	while (ts_query_cursor_next_match(cur, &m)) {
+		TSNode node = m.captures[0].node;
+		if (text(node) != p_constant) {
+			continue;
+		}
+		LSP::Location location;
+		location.range = range(node);
+		ret.push_back(location);
+	}
+	ts_query_cursor_delete(cur); // reuse the cursor for later runs
+	return ret;
 }
 
 void Tree::print_ancestors(TSNode node) {
