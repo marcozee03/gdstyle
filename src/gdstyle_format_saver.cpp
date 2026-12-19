@@ -21,6 +21,9 @@ godot::Error GDStyleFormatSaver::_save(const Ref<Resource> &p_resource, const St
 	Ref<FileAccess> file = FileAccess::open(p_path, FileAccess::WRITE);
 	int indent_level = 0;
 	HashSet<Ref<Resource>> sub_resources;
+	file->store_line(vformat("const default_base_scale = %s", serialize_variant_or_resource(theme->get_default_base_scale())));
+	file->store_line(vformat("const default_font = %s", serialize_variant_or_resource(theme->get_default_font())));
+	file->store_line(vformat("const default_font_size = %s", serialize_variant_or_resource(theme->get_default_font_size())));
 	for (const String &type : theme->get_type_list()) {
 		StringName base = theme->get_type_variation_base(type);
 		if (base.is_empty()) {
