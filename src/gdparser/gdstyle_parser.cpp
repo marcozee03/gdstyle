@@ -1,4 +1,5 @@
 #include "gdstyle_parser.h"
+#include "gdparser/nodes/import_statement.h"
 #include "godot_cpp/classes/file_access.hpp"
 #include "godot_cpp/classes/font.hpp"
 #include "godot_cpp/classes/project_settings.hpp"
@@ -55,6 +56,11 @@ Ref<Theme> TreeParser::parse_gdstyle(const String &p_path, int p_flags) {
 		if (node_is(node, "theme_declaration")) {
 			ThemeDeclaration declaration(node, tree);
 			declaration.apply_to_theme(tree, theme);
+		} else if (node_is(node, "import")) {
+			ImportStatement import(node, tree);
+			if (import.import.is_valid()) {
+				theme->merge_with(import.import);
+			}
 		}
 	}
 	return theme;

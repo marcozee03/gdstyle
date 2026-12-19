@@ -28,6 +28,7 @@
 
 ; keywords
 ["const" "extends" "pass"] @keyword
+["import"] @keyword.import
 
 ; literals
 (color) @string.special

@@ -101,6 +101,22 @@
     "fields": {}
   },
   {
+    "type": "import",
+    "named": true,
+    "fields": {
+      "theme": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "string",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "member_access",
     "named": true,
     "fields": {
@@ -323,6 +339,10 @@
           "named": true
         },
         {
+          "type": "import",
+          "named": true
+        },
+        {
           "type": "theme_declaration",
           "named": true
         }
@@ -499,6 +519,10 @@
   {
     "type": "identifier",
     "named": true
+  },
+  {
+    "type": "import",
+    "named": false
   },
   {
     "type": "inf",
