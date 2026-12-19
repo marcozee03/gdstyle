@@ -55,3 +55,8 @@ android.arm64.single.release = "./android/libGD-STYLE.android.template_release.a
 ;web.wasm32.double.editor = "./web/libGD-STYLE.web.editor.wasm32.double.nothreads.wasm"
 ;web.wasm32.single.release = "./web/libGD-STYLE.web.template_release.wasm32.nothreads.wasm"
 ;web.wasm32.double.release = "./web/libGD-STYLE.web.template_release.wasm32.double.nothreads.wasm"
+
+web.wasm32.single.editor = "./web/libGD-STYLE.web.editor.wasm32.wasm"
+;web.wasm32.double.editor = "./web/libGD-STYLE.web.editor.wasm32.double.wasm"
+web.wasm32.single.release = "./web/libGD-STYLE.web.template_release.wasm32.wasm"
+;web.wasm32.double.release = "./web/libGD-STYLE.web.template_release.wasm32.double.wasm"
