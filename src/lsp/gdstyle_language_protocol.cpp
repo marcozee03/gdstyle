@@ -16,7 +16,6 @@
 #include "godot_cpp/variant/callable_method_pointer.hpp"
 #include "godot_cpp/variant/packed_byte_array.hpp"
 #include "godot_lsp.h"
-#include "lsp/gdstyle_text_document.h"
 #include <tree_sitter/api.h>
 
 #define LSP_CLIENT_V(m_ret_val)                                    \
@@ -35,6 +34,16 @@ GDStyleLanguageProtocol *GDStyleLanguageProtocol::singleton = nullptr;
 
 using namespace GDStyle::Parser;
 using namespace GDStyle::Parser::Nodes;
+template <typename T>
+Array to_json(Vector<T> p_vec) {
+	Array arr;
+	arr.resize(p_vec.size());
+	for (int i = 0; i < p_vec.size(); i++) {
+		arr[i] = p_vec[i].to_json();
+	}
+	return arr;
+}
+template <>
 Array to_json(Vector<LSP::CompletionItem> p_vec) {
 	Array arr;
 	arr.resize(p_vec.size());
@@ -43,6 +52,7 @@ Array to_json(Vector<LSP::CompletionItem> p_vec) {
 	}
 	return arr;
 }
+
 Error GDStyleLanguageProtocol::LSPeer::handle_data() {
 	int read = 0;
 	// Read headers
@@ -159,7 +169,6 @@ String GDStyleLanguageProtocol::format_output(const String &p_text) {
 }
 
 void GDStyleLanguageProtocol::_bind_methods() {
-	ClassDB::bind_method(D_METHOD("get_text_document"), &GDStyleLanguageProtocol::get_text_document);
 	ClassDB::bind_method(D_METHOD("is_initialized"), &GDStyleLanguageProtocol::is_initialized);
 
 #ifndef DISABLE_DEPRECATED
@@ -434,7 +443,7 @@ Variant GDStyleLanguageProtocol::lsp_prepare_rename(const Dictionary &p_params) 
 	TSPoint pt;
 	pt.row = static_cast<uint32_t>(params.position.line);
 	pt.column = static_cast<uint32_t>(params.position.character);
-	TSNode descendant = ts_node_named_descendant_for_point_range(node, (pt.column == 0) ? pt : TSPoint{ pt.row, pt.column }, pt);
+	TSNode descendant = ts_node_named_descendant_for_point_range(node, pt, pt);
 	String name = tree.text(descendant).stringify();
 	if (!tree.constants.has(name)) {
 		return nullptr;
@@ -583,12 +592,48 @@ godot::Dictionary GDStyleLanguageProtocol::lsp_rename(const Dictionary &p_params
 	TSPoint pt;
 	pt.row = static_cast<uint32_t>(params.position.line);
 	pt.column = static_cast<uint32_t>(params.position.character);
-	TSNode descendant = ts_node_named_descendant_for_point_range(node, (pt.column == 0) ? pt : TSPoint{ pt.row, pt.column }, pt);
+	TSNode descendant = ts_node_named_descendant_for_point_range(node, pt, pt);
 	LSP::WorkspaceEdit edit;
 	for (auto change : tree.rename(tree.text(descendant).stringify(), p_params["newName"])) {
 		edit.add_change(params.textDocument.uri, change.range.start.line, change.range.start.character, change.range.end.character, change.newText);
 	}
 	return edit.to_json();
+}
+godot::Array GDStyleLanguageProtocol::references(const Dictionary &p_params) {
+	LSP::TextDocumentPositionParams params;
+	params.load(p_params);
+
+	Tree tree = get_parse_result(params.textDocument.uri);
+	TSNode node = ts_tree_root_node(tree);
+
+	TSPoint pt;
+	pt.row = static_cast<uint32_t>(params.position.line);
+	pt.column = static_cast<uint32_t>(params.position.character);
+	TSNode descendant = ts_node_named_descendant_for_point_range(node, pt, pt);
+	Array arr;
+	for (auto ref : tree.find_references(tree.text(descendant).stringify())) {
+		ref.uri = params.textDocument.uri;
+		arr.push_back(ref.to_json());
+	}
+	return arr;
+}
+godot::Array GDStyleLanguageProtocol::definition(const Dictionary &p_params) {
+	LSP::TextDocumentPositionParams params;
+	params.load(p_params);
+
+	Tree tree = get_parse_result(params.textDocument.uri);
+	TSNode node = ts_tree_root_node(tree);
+
+	TSPoint pt;
+	pt.row = static_cast<uint32_t>(params.position.line);
+	pt.column = static_cast<uint32_t>(params.position.character);
+	TSNode descendant = ts_node_named_descendant_for_point_range(node, pt, pt);
+	Array arr;
+	for (auto ref : tree.goto_definition(tree.text(descendant).stringify())) {
+		ref.uri = params.textDocument.uri;
+		arr.push_back(ref.to_json());
+	}
+	return arr;
 }
 
 godot::Variant GDStyleLanguageProtocol::hover(const Dictionary &p_params) {
@@ -601,7 +646,7 @@ godot::Variant GDStyleLanguageProtocol::hover(const Dictionary &p_params) {
 	TSPoint pt;
 	pt.row = static_cast<uint32_t>(params.position.line);
 	pt.column = static_cast<uint32_t>(params.position.character);
-	TSNode descendant = ts_node_named_descendant_for_point_range(node, (pt.column == 0) ? pt : TSPoint{ pt.row, pt.column - 1 }, pt);
+	TSNode descendant = ts_node_named_descendant_for_point_range(node, pt, pt);
 	TSNode parent = descendant;
 	if (node_is(descendant, "const_declaration")) {
 		LSP::Hover hover;
@@ -631,33 +676,32 @@ GDStyleLanguageProtocol::LSPeer::~LSPeer() {
 }
 
 // clang-format off
-#define SET_DOCUMENT_METHOD(m_method) set_method(_STR(textDocument/m_method), callable_mp(text_document.ptr(), &GDStyleTextDocument::m_method))
-#define SET_COMPLETION_METHOD(m_method) set_method(_STR(completionItem/m_method), callable_mp(text_document.ptr(), &GDStyleTextDocument::m_method))
+#define SET_DOCUMENT_METHOD(m_method) set_method(_STR(textDocument/m_method), callable_mp(this, &GDStyleLanguageProtocol::m_method))
+#define SET_COMPLETION_METHOD(m_method) set_method(_STR(completionItem/m_method), callable_mp(this, &GDStyleLanguageProtocol::m_method))
 // clang-format on
 
 GDStyleLanguageProtocol::GDStyleLanguageProtocol() {
 	server.instantiate();
 	singleton = this;
-	text_document.instantiate();
 
 	set_method("textDocument/didOpen", callable_mp(this, &GDStyleLanguageProtocol::lsp_did_open));
 	set_method("textDocument/didCLose", callable_mp(this, &GDStyleLanguageProtocol::lsp_did_close));
 	set_method("textDocument/didChange", callable_mp(this, &GDStyleLanguageProtocol::lsp_did_change));
-	set_method("textDocument/didSave", callable_mp(text_document.ptr(), &GDStyleTextDocument::didSave));
+	// set_method("textDocument/didSave", callable_mp(text_document.ptr(), &GDStyleTextDocument::didSave));
 	set_method("textDocument/completion", callable_mp(this, &GDStyleLanguageProtocol::lsp_completion));
 	set_method("textDocument/documentSymbol", callable_mp(this, &GDStyleLanguageProtocol::document_symbol));
 
-	SET_DOCUMENT_METHOD(documentHighlight);
+	// SET_DOCUMENT_METHOD(documentHighlight);
 	set_method("textDocument/rename", callable_mp(this, &GDStyleLanguageProtocol::lsp_rename));
 	set_method("textDocument/prepareRename", callable_mp(this, &GDStyleLanguageProtocol::lsp_prepare_rename));
 	SET_DOCUMENT_METHOD(references);
-	SET_DOCUMENT_METHOD(documentLink);
+	// SET_DOCUMENT_METHOD(documentLink);
 	set_method("textDocument/hover", callable_mp(this, &GDStyleLanguageProtocol::hover));
 	SET_DOCUMENT_METHOD(definition);
-	SET_DOCUMENT_METHOD(declaration);
-	SET_DOCUMENT_METHOD(signatureHelp);
+	set_method("textDocument/declaration", callable_mp(this, &GDStyleLanguageProtocol::definition));
+	// SET_DOCUMENT_METHOD(signatureHelp);
 
-	SET_COMPLETION_METHOD(resolve);
+	// SET_COMPLETION_METHOD(resolve);
 
 	set_method("initialize", callable_mp(this, &GDStyleLanguageProtocol::initialize));
 	set_method("initialized", callable_mp(this, &GDStyleLanguageProtocol::initialized));

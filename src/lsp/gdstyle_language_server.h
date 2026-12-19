@@ -67,5 +67,3 @@ public:
 	void start();
 	void stop();
 };
-
-void register_lsp_types();

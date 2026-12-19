@@ -1811,10 +1811,10 @@ struct ServerCapabilities {
 		// dict["documentLinkProvider"] = documentLinkProvider.to_json();
 		// dict["executeCommandProvider"] = executeCommandProvider.to_json();
 		dict["hoverProvider"] = hoverProvider;
-		// dict["definitionProvider"] = definitionProvider;
+		dict["definitionProvider"] = definitionProvider;
 		// dict["typeDefinitionProvider"] = typeDefinitionProvider;
 		// dict["implementationProvider"] = implementationProvider;
-		// dict["referencesProvider"] = referencesProvider;
+		dict["referencesProvider"] = referencesProvider;
 		// dict["documentHighlightProvider"] = documentHighlightProvider;
 		// dict["documentSymbolProvider"] = documentSymbolProvider;
 		// dict["workspaceSymbolProvider"] = workspaceSymbolProvider;
@@ -1822,7 +1822,7 @@ struct ServerCapabilities {
 		// dict["codeActionProvider"] = codeActionProvider;
 		// dict["documentFormattingProvider"] = documentFormattingProvider;
 		// dict["documentRangeFormattingProvider"] = documentRangeFormattingProvider;
-		// dict["declarationProvider"] = declarationProvider;
+		dict["declarationProvider"] = declarationProvider;
 		return dict;
 	}
 };

@@ -3,17 +3,21 @@
 #include "gdparser/nodes/assignment.h"
 #include "gdparser/nodes/evaluatable.h"
 #include "godot_cpp/classes/resource_loader.hpp"
-#include "godot_cpp/classes/theme_db.hpp"
 #include "godot_cpp/core/print_string.hpp"
 #include "lsp/godot_lsp.h"
 #include "nodes/evaluatable.h"
 #include "nodes/member_access.h"
 #include "nodes/method_call.h"
 #include "nodes/object_initializer.h"
-#include "nodes/theme_declaration.h"
 #include "nodes/utils.h"
 #include "nodes/variant_initializer.h"
 #include "tree_sitter/api.h"
+
+#ifdef TOOLS_ENABLED
+#include "godot_cpp/classes/theme_db.hpp"
+#include "nodes/theme_declaration.h"
+#endif
+
 namespace GDStyle::Parser {
 using namespace Nodes;
 Tree::Tree(TSTree *p_tree, const String &p_string) : source(p_string.utf8()), tree(p_tree) {
@@ -298,6 +302,7 @@ Nodes::ParseError Tree::parse_value_errors(TSNode n) const {
 	}
 	return Evaluatable::OK(n);
 }
+#ifdef TOOLS_ENABLED
 
 godot::Vector<LSP::CompletionItem> Tree::complete_references(const String &p_base_type) {
 	Vector<LSP::CompletionItem> ret;
@@ -370,11 +375,7 @@ Vector<LSP::CompletionItem> Tree::get_theme_item_completion(TSNode node) {
 	ERR_FAIL_V_MSG({}, "was not called on theme_declaration");
 }
 Vector<LSP::TextEdit> Tree::rename(const String &p_constant, const String &p_new_name) {
-	print_line("RenameT: ", p_constant, " -> ", p_new_name);
 	if (!constants.has(p_constant)) {
-		for (auto key : constants) {
-			print_line("KEY:", key.key);
-		}
 		return {};
 	}
 	const char *src = R"raw(
@@ -408,7 +409,71 @@ Vector<LSP::TextEdit> Tree::rename(const String &p_constant, const String &p_new
 	ts_query_cursor_delete(cur); // reuse the cursor for later runs
 	return ret;
 }
+godot::Vector<LSP::Location> Tree::find_references(const String &p_constant) {
+	if (!constants.has(p_constant)) {
+		return {};
+	}
+	const char *src = R"raw(
+            (reference) @reference
+        )raw";
+	uint32_t err_off;
+	TSQueryError err_type;
+	TSQuery *q = ts_query_new(tree_sitter_gdstyle(), src, strlen(src), &err_off, &err_type);
+	if (!q) { /* err_off is a byte offset into the query string */
+		print_error("in find references %d at byte %u\n", (int)err_type, err_off);
+		return {};
+	}
 
+	TSQueryCursor *cur = ts_query_cursor_new();
+	ts_query_cursor_exec(cur, q, ts_tree_root_node(tree));
+
+	TSQueryMatch m;
+	Vector<LSP::Location> ret;
+	while (ts_query_cursor_next_match(cur, &m)) {
+		TSNode node = m.captures[0].node;
+		if (text(node) != p_constant) {
+			continue;
+		}
+		LSP::Location location;
+		location.range = range(node);
+		ret.push_back(location);
+	}
+	ts_query_cursor_delete(cur); // reuse the cursor for later runs
+	return ret;
+}
+Vector<LSP::Location> Tree::goto_definition(const String &p_constant) {
+	if (!constants.has(p_constant)) {
+		return {};
+	}
+	const char *src = R"raw(
+            (const_declaration (assignment name: (identifier) @declaration))
+        )raw";
+	uint32_t err_off;
+	TSQueryError err_type;
+	TSQuery *q = ts_query_new(tree_sitter_gdstyle(), src, strlen(src), &err_off, &err_type);
+	if (!q) { /* err_off is a byte offset into the query string */
+		print_error("in find go to definition %d at byte %u\n", (int)err_type, err_off);
+		return {};
+	}
+
+	TSQueryCursor *cur = ts_query_cursor_new();
+	ts_query_cursor_exec(cur, q, ts_tree_root_node(tree));
+
+	TSQueryMatch m;
+	Vector<LSP::Location> ret;
+	while (ts_query_cursor_next_match(cur, &m)) {
+		TSNode node = m.captures[0].node;
+		if (text(node) != p_constant) {
+			continue;
+		}
+		LSP::Location location;
+		location.range = range(node);
+		ret.push_back(location);
+	}
+	ts_query_cursor_delete(cur); // reuse the cursor for later runs
+	return ret;
+}
+#endif
 void Tree::print_ancestors(TSNode node) {
 	TSNode _parent = node;
 	print_line(ts_node_type(node), ":");

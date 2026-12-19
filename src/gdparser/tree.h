@@ -15,7 +15,6 @@ private:
 	TSTree *tree = nullptr;
 	Tree(TSTree *p_tree, const String &p_string);
 	Tree(TSParser *parser, const String &p_string);
-	Vector<LSP::Diagnostic> diagnostics;
 
 	bool is_continuation_byte(char p_byte);
 
@@ -27,11 +26,10 @@ private:
 	static constexpr uint32_t MAX_SNIPPET_BYTES = 40;
 	// First line of the node's text, capped, for use in messages.
 	String snippet(TSNode p_node);
-
+	Vector<LSP::Diagnostic> diagnostics;
 	LSP::Diagnostic report_missing(TSNode p_node);
 
 	LSP::Diagnostic report_error(TSNode p_node);
-
 	void walk(TSNode p_node);
 
 	void _get_constants();
@@ -51,11 +49,15 @@ public:
 	CharStringView text(TSNode n) const;
 	godot::Variant parse_value(TSNode n) const;
 	Nodes::ParseError parse_value_errors(TSNode n) const;
+#ifdef TOOLS_ENABLED
 	Vector<LSP::CompletionItem> complete_references(const String &p_base_type);
 	godot::Vector<LSP::CompletionItem> complete_references(Variant::Type p_base_type);
 	godot::Vector<LSP::CompletionItem> complete_references(TypeInfo p_base_type);
 	Vector<LSP::CompletionItem> get_theme_item_completion(TSNode node);
 	Vector<LSP::TextEdit> rename(const String &p_constant, const String &p_new_name);
+	Vector<LSP::Location> find_references(const String &p_constant);
+	Vector<LSP::Location> goto_definition(const String &p_constant);
+#endif
 	void print_ancestors(TSNode node);
 	void semantic_errors();
 };
