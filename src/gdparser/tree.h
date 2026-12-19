@@ -1,6 +1,8 @@
 
 #pragma once
+#ifdef TOOLS_ENABLED
 #include "../lsp/godot_lsp.h"
+#endif
 #include "char_string_view.h"
 #include "godot_cpp/templates/a_hash_map.hpp"
 #include "godot_cpp/variant/string.hpp"
@@ -51,6 +53,7 @@ public:
 	CharStringView text(TSNode n) const;
 	godot::Variant parse_value(TSNode n) const;
 	Nodes::ParseError parse_value_errors(TSNode n) const;
+#ifdef TOOLS_ENABLED
 	Vector<LSP::CompletionItem> complete_references(const String &p_base_type);
 	godot::Vector<LSP::CompletionItem> complete_references(Variant::Type p_base_type);
 	godot::Vector<LSP::CompletionItem> complete_references(TypeInfo p_base_type);
@@ -58,6 +61,7 @@ public:
 	Vector<LSP::TextEdit> rename(const String &p_constant, const String &p_new_name);
 	Vector<LSP::Location> find_references(const String &p_constant);
 	Vector<LSP::Location> goto_definition(const String &p_constant);
+#endif
 	void print_ancestors(TSNode node);
 	void semantic_errors();
 };

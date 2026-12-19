@@ -12,7 +12,7 @@
 #include "lsp/gdstyle_language_protocol.h"
 #include "lsp/gdstyle_language_server.h"
 
-#if defined(TOOLS_ENABLED) || defined(DEBUG_ENABLED)
+#ifdef TOOLS_ENABLED
 #include "gdstyle_editor_plugin.h"
 #include "godot_cpp/classes/editor_plugin_registration.hpp"
 #endif
@@ -24,7 +24,7 @@ Ref<GDStyleFormatSaver> saver;
 GDStyleLanguageProtocol *protocol;
 void initialize_gdextension_types(ModuleInitializationLevel p_level) {
 	switch (p_level) {
-#if defined(TOOLS_ENABLED) || defined(DEBUG_ENABLED)
+#ifdef TOOLS_ENABLED
 		case MODULE_INITIALIZATION_LEVEL_EDITOR:
 			GDREGISTER_INTERNAL_CLASS(GDStyleImportPlugin);
 			GDREGISTER_INTERNAL_CLASS(GDStyleEditorPlugin);
@@ -52,7 +52,7 @@ void initialize_gdextension_types(ModuleInitializationLevel p_level) {
 
 void uninitialize_gdextension_types(ModuleInitializationLevel p_level) {
 	switch (p_level) {
-#if defined(TOOLS_ENABLED) || defined(DEBUG_ENABLED)
+#ifdef TOOLS_ENABLED
 		case MODULE_INITIALIZATION_LEVEL_EDITOR:
 			EditorPlugins::remove_by_type<GDStyleEditorPlugin>();
 			protocol = nullptr;
