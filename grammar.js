@@ -29,9 +29,10 @@ export default grammar({
 
   rules: {
     source_file: ($) =>
-      repeat(choice($.const_declaration, $.theme_declaration)),
+      repeat(choice($.import, $.const_declaration, $.theme_declaration)),
     // const value : Color = "#ff6688AA"
     const_declaration: ($) => seq("const", $.assignment),
+    import: ($) => seq("import", field("theme", $.string)),
 
     assignment: ($) =>
       seq(choice($._typed_assignment, $._untyped_assignment), $._terminator),
