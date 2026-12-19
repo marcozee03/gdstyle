@@ -3,17 +3,21 @@
 #include "gdparser/nodes/assignment.h"
 #include "gdparser/nodes/evaluatable.h"
 #include "godot_cpp/classes/resource_loader.hpp"
-#include "godot_cpp/classes/theme_db.hpp"
 #include "godot_cpp/core/print_string.hpp"
 #include "lsp/godot_lsp.h"
 #include "nodes/evaluatable.h"
 #include "nodes/member_access.h"
 #include "nodes/method_call.h"
 #include "nodes/object_initializer.h"
-#include "nodes/theme_declaration.h"
 #include "nodes/utils.h"
 #include "nodes/variant_initializer.h"
 #include "tree_sitter/api.h"
+
+#ifdef TOOLS_ENABLED
+#include "godot_cpp/classes/theme_db.hpp"
+#include "nodes/theme_declaration.h"
+#endif
+
 namespace GDStyle::Parser {
 using namespace Nodes;
 Tree::Tree(TSTree *p_tree, const String &p_string) : source(p_string.utf8()), tree(p_tree) {
@@ -298,6 +302,7 @@ Nodes::ParseError Tree::parse_value_errors(TSNode n) const {
 	}
 	return Evaluatable::OK(n);
 }
+#ifdef TOOLS_ENABLED
 
 godot::Vector<LSP::CompletionItem> Tree::complete_references(const String &p_base_type) {
 	Vector<LSP::CompletionItem> ret;
@@ -468,7 +473,7 @@ Vector<LSP::Location> Tree::goto_definition(const String &p_constant) {
 	ts_query_cursor_delete(cur); // reuse the cursor for later runs
 	return ret;
 }
-
+#endif
 void Tree::print_ancestors(TSNode node) {
 	TSNode _parent = node;
 	print_line(ts_node_type(node), ":");
