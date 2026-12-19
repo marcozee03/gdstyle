@@ -39,13 +39,15 @@ env = SConscript("godot-cpp/SConstruct", {"api_version": 4.8, "env": env, "custo
 
 env.Append(CPPPATH=["src/", "thirdparty/tree-sitter/lib/include", "thirdparty/tree-sitter/lib/src"])
 sources = [
-    Glob("src/*.cpp"),
-    Glob("src/gdparser/*.cpp"),
-    Glob("src/gdparser/nodes/*.cpp"),
-    Glob("src/lsp/*.cpp"),
-    Glob("src/*.c"),
-    ["thirdparty/tree-sitter/lib/src/lib.c"],
-]
+        Glob("src/*.cpp"),
+        Glob("src/gdparser/*.cpp"),
+        Glob("src/gdparser/nodes/*.cpp"),
+        Glob("src/*.c"),
+        ["thirdparty/tree-sitter/lib/src/lib.c"],
+    ]
+if env["target"] in ["editor"]:
+    sources.append(Glob("src/lsp/*.cpp"))
+
 
 if env["target"] in ["editor", "template_debug"]:
     try:
