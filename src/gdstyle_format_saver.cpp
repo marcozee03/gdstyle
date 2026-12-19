@@ -2,6 +2,7 @@
 #include "gdparser/nodes/utils.h"
 #include "gdparser/serializer.h"
 #include "godot_cpp/classes/file_access.hpp"
+#include "godot_cpp/classes/global_constants.hpp"
 #include "godot_cpp/classes/resource_loader.hpp"
 #include "godot_cpp/classes/texture2d.hpp"
 namespace GDStyle {
@@ -19,6 +20,10 @@ godot::Error GDStyleFormatSaver::_save(const Ref<Resource> &p_resource, const St
 	if (!theme.is_valid())
 		return FAILED;
 	Ref<FileAccess> file = FileAccess::open(p_path, FileAccess::WRITE);
+	Error open_error = FileAccess::get_open_error();
+	if (open_error != godot::OK) {
+		return open_error;
+	}
 	int indent_level = 0;
 	HashSet<Ref<Resource>> sub_resources;
 	file->store_line(vformat("const default_base_scale = %s", serialize_variant_or_resource(theme->get_default_base_scale())));
