@@ -30,12 +30,16 @@ godot::Error GDStyleFormatSaver::_save(const Ref<Resource> &p_resource, const St
 		}
 		indent_level++;
 		for (int i = 0; i < Theme::DATA_TYPE_MAX; i++) {
-			_indent(file, indent_level, indent);
 			Theme::DataType data_type = Theme::DataType(i);
+			const PackedStringArray list = theme->get_theme_item_list(data_type, type);
+			if (list.size() == 0) {
+				continue;
+			}
+			_indent(file, indent_level, indent);
 			file->store_string(Nodes::get_section_name_from_data_type(data_type));
 			file->store_line(":");
 			indent_level++;
-			for (const String &theme_item : theme->get_theme_item_list(data_type, type)) {
+			for (const String &theme_item : list) {
 				_indent(file, indent_level);
 				if (theme->has_theme_item(data_type, theme_item, type)) {
 					Variant var = theme->get_theme_item(data_type, theme_item, type);
