@@ -154,12 +154,13 @@ public:
 	void lsp_did_open(const Dictionary &p_params);
 	void lsp_did_change(const Dictionary &p_params);
 	void lsp_did_close(const Dictionary &p_params);
-	static String uri_to_path(const String &p_uri);
+	Variant lsp_prepare_rename(const Dictionary &p_params);
 
 	// Completion
 	Array lsp_completion(const Dictionary &p_params);
 	void publish_diagnostics(const String &p_uri);
 	Array document_symbol(const Dictionary &p_params);
+	Dictionary lsp_rename(const Dictionary &p_params);
 	Variant hover(const Dictionary &p_params);
 	/**
 	 * Returns parse results for the given path, using the cache if available.

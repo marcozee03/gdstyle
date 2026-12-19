@@ -425,8 +425,35 @@ void GDStyleLanguageProtocol::lsp_did_close(const Dictionary &p_params) {
 	/// A close notification requires a previous open notification to be sent.
 	ERR_FAIL_COND_MSG(!was_opened, "LSP: Client is closing file without opening it.");
 }
-godot::String GDStyleLanguageProtocol::uri_to_path(const String &p_uri) {
-	return GDScriptLanguageProtocol::get_singleton()->get_workspace()->get_file_path(p_uri);
+Variant GDStyleLanguageProtocol::lsp_prepare_rename(const Dictionary &p_params) {
+	LSP::TextDocumentPositionParams params;
+	params.load(p_params);
+	Tree tree = get_parse_result(params.textDocument.uri);
+	TSNode node = ts_tree_root_node(tree);
+
+	TSPoint pt;
+	pt.row = static_cast<uint32_t>(params.position.line);
+	pt.column = static_cast<uint32_t>(params.position.character);
+	TSNode descendant = ts_node_named_descendant_for_point_range(node, (pt.column == 0) ? pt : TSPoint{ pt.row, pt.column }, pt);
+	String name = tree.text(descendant).stringify();
+	if (!tree.constants.has(name)) {
+		return nullptr;
+	};
+	if (inherits_indirectly(descendant, { "reference" })) {
+		goto Renameable;
+	}
+	if (inherits_directly(descendant, { "assignment", "const_declaration" })) {
+		TSNode assignment = ts_node_parent(descendant);
+		if (ts_node_eq(descendant, field(assignment, "name"))) {
+			goto Renameable;
+		}
+	}
+	return nullptr;
+Renameable:
+	Dictionary r;
+	r["range"] = range(descendant).to_json();
+	r["placeholder"] = name;
+	return r;
 }
 
 Array GDStyleLanguageProtocol::lsp_completion(const Dictionary &p_params) {
@@ -458,7 +485,7 @@ Array GDStyleLanguageProtocol::lsp_completion(const Dictionary &p_params) {
 		arr.append(item.to_json(true));
 	}
 	if (inherits_directly(descendant, { "theme_target" })) {
-		if (tree.text(ts_node_prev_sibling(descendant)).stringify() == "extends") {
+		if (tree.text(ts_node_prev_sibling(descendant)) == "extends") {
 			for (auto compitem : parser.list_builtins("Control")) {
 				arr.append(compitem.to_json(true));
 			}
@@ -548,6 +575,22 @@ godot::Array GDStyleLanguageProtocol::document_symbol(const Dictionary &p_params
 	Array arr;
 	return arr;
 }
+godot::Dictionary GDStyleLanguageProtocol::lsp_rename(const Dictionary &p_params) {
+	LSP::TextDocumentPositionParams params;
+	params.load(p_params);
+	Tree tree = get_parse_result(params.textDocument.uri);
+	TSNode node = ts_tree_root_node(tree);
+	TSPoint pt;
+	pt.row = static_cast<uint32_t>(params.position.line);
+	pt.column = static_cast<uint32_t>(params.position.character);
+	TSNode descendant = ts_node_named_descendant_for_point_range(node, (pt.column == 0) ? pt : TSPoint{ pt.row, pt.column }, pt);
+	LSP::WorkspaceEdit edit;
+	for (auto change : tree.rename(tree.text(descendant).stringify(), p_params["newName"])) {
+		edit.add_change(params.textDocument.uri, change.range.start.line, change.range.start.character, change.range.end.character, change.newText);
+	}
+	return edit.to_json();
+}
+
 godot::Variant GDStyleLanguageProtocol::hover(const Dictionary &p_params) {
 	LSP::TextDocumentPositionParams params;
 	params.load(p_params);
@@ -605,8 +648,8 @@ GDStyleLanguageProtocol::GDStyleLanguageProtocol() {
 	set_method("textDocument/documentSymbol", callable_mp(this, &GDStyleLanguageProtocol::document_symbol));
 
 	SET_DOCUMENT_METHOD(documentHighlight);
-	SET_DOCUMENT_METHOD(rename);
-	SET_DOCUMENT_METHOD(prepareRename);
+	set_method("textDocument/rename", callable_mp(this, &GDStyleLanguageProtocol::lsp_rename));
+	set_method("textDocument/prepareRename", callable_mp(this, &GDStyleLanguageProtocol::lsp_prepare_rename));
 	SET_DOCUMENT_METHOD(references);
 	SET_DOCUMENT_METHOD(documentLink);
 	set_method("textDocument/hover", callable_mp(this, &GDStyleLanguageProtocol::hover));

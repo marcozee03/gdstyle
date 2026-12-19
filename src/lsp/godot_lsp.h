@@ -1807,7 +1807,7 @@ struct ServerCapabilities {
 		// signatureHelpProvider.triggerCharacters.push_back("(");
 		// dict["signatureHelpProvider"] = signatureHelpProvider.to_json();
 		// dict["documentOnTypeFormattingProvider"] = documentOnTypeFormattingProvider.to_json();
-		// dict["renameProvider"] = renameProvider.to_json();
+		dict["renameProvider"] = renameProvider.to_json();
 		// dict["documentLinkProvider"] = documentLinkProvider.to_json();
 		// dict["executeCommandProvider"] = executeCommandProvider.to_json();
 		dict["hoverProvider"] = hoverProvider;
