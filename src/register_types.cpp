@@ -60,6 +60,7 @@ void uninitialize_gdextension_types(ModuleInitializationLevel p_level) {
 #endif
 		case MODULE_INITIALIZATION_LEVEL_SCENE:
 			ResourceLoader::get_singleton()->remove_resource_format_loader(loader);
+			ResourceSaver::get_singleton()->remove_resource_format_saver(saver);
 			loader.unref();
 			saver.unref();
 		default:
